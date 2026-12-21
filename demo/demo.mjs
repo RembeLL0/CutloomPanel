@@ -16,13 +16,20 @@ import { FILTRELER } from '../sunucu/renk.js';
 const KOK = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const WEB = 8770, KOPRU = '47197';
 const kaynak = process.argv[2] || 'C:/AI/denemeler/test/konusma.mp4';
+// --duz: video olduğu gibi kullanılır (sesi yoksa sessiz ses eklenir); ilk N saniye: --sure=N
+const duz = process.argv.includes('--duz');
+const enCok = Number((process.argv.find((a) => a.startsWith('--sure=')) || '').slice(7)) || 0;
 
 // demo videosu: konuşma + 1.5 sn duraklama + aynı konuşma (ikinci çekim)
-const medya = path.join(os.tmpdir(), 'cutloom-demo.mp4');
+const medya = path.join(os.tmpdir(), duz ? `cutloom-demo-${path.basename(kaynak, path.extname(kaynak)).replace(/\W+/g, '_')}-${enCok}.mp4` : 'cutloom-demo.mp4');
 if (!fs.existsSync(medya)) {
-  const r = spawnSync(ffmpeg, ['-y', '-v', 'error', '-i', kaynak, '-filter_complex',
-    '[0:v]tpad=stop_mode=clone:stop_duration=1.5,fps=24[v0];[0:a]aresample=48000,apad=pad_dur=1.5[a0];[0:v]fps=24[v1];[0:a]aresample=48000[a1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]',
-    '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-c:a', 'aac', '-movflags', '+faststart', medya]);
+  const sesVar = /Audio:/.test(spawnSync(ffmpeg, ['-i', kaynak], { encoding: 'utf8' }).stderr);
+  const r = duz
+    ? spawnSync(ffmpeg, ['-y', '-v', 'error', '-i', kaynak, ...(sesVar ? [] : ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo']), ...(enCok ? ['-t', String(enCok)] : []),
+      '-map', '0:v', '-map', sesVar ? '0:a' : '1:a', '-vf', 'fps=24', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-shortest', '-movflags', '+faststart', medya])
+    : spawnSync(ffmpeg, ['-y', '-v', 'error', '-i', kaynak, '-filter_complex',
+      '[0:v]tpad=stop_mode=clone:stop_duration=1.5,fps=24[v0];[0:a]aresample=48000,apad=pad_dur=1.5[a0];[0:v]fps=24[v1];[0:a]aresample=48000[a1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]',
+      '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-c:a', 'aac', '-movflags', '+faststart', medya]);
   if (r.status !== 0) throw new Error(String(r.stderr));
 }
 const bilgi = spawnSync(ffmpeg, ['-i', medya], { encoding: 'utf8' }).stderr;
@@ -94,6 +101,25 @@ http.createServer((req, res) => {
     let k = '';
     req.on('data', (d) => (k += d));
     req.on('end', () => { let r; try { r = String(P.kod(k)); } catch (e) { r = JSON.stringify({ ok: false, hata: e.message }); } res.end(r); });
+    return;
+  }
+  // dışarıdan yapılan kurguyu (ör. asistan, panel) önizlemeye bildirmek için: { grafik: {dosya, sablon, p} }, { sonGrafik: {sablon, p} }, { renk: 'sinematik' }, { kafa: sn }
+  if (req.method === 'POST' && u.pathname === '/not') {
+    let k = '';
+    req.on('data', (d) => (k += d));
+    req.on('end', () => {
+      try {
+        const n = JSON.parse(k);
+        if (n.grafik) grafikler.set(path.basename(n.grafik.dosya), { sablon: n.grafik.sablon, p: n.grafik.p });
+        if (n.renk && FILTRELER[n.renk]) { renkler.length = 0; renkler.push({ bas: 0, son: 1e9, css: FILTRELER[n.renk].css }); }
+        if (typeof n.kafa === 'number') P.proje.aktif.oynatma = n.kafa;
+        if (n.sonGrafik) { // panelden eklenen, henüz önizleme bilgisi olmayan son grafik
+          const yeni = P.proje.aktif.v.slice(1).flatMap((iz) => iz.ogeler).filter((k) => k.dosya && !grafikler.has(path.basename(k.dosya)));
+          if (yeni.length) grafikler.set(path.basename(yeni.at(-1).dosya), n.sonGrafik);
+        }
+      } catch { /* yok say */ }
+      res.end('ok');
+    });
     return;
   }
   if (req.method === 'POST' && u.pathname === '/baslat') { if (!calisiyor) senaryo().catch((e) => sohbet.push({ kim: 'hata', metin: e.message })); return res.end('ok'); }
