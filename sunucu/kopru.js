@@ -1,45 +1,69 @@
 // Premiere'deki panelle konuşan yerel köprü (yalnızca bu bilgisayardan bağlanılır).
-import { WebSocketServer } from 'ws';
+// Aynı porta: panel (Premiere komutlarını çalıştırır), Claude oturumları ve panel düğmeleri (araç çağırır) bağlanır.
+import http from 'node:http';
+import { WebSocketServer, WebSocket } from 'ws';
 
 export const PORT = Number(process.env.CUTLOOM_PORT || 47160);
 
-export function kopruKur({ kayit = () => {} } = {}) {
-  let panel = null, sira = 0, hata = null;
+// Tarayıcıdaki sitelerin bağlanmasını engelle: panel dosyadan açılır.
+const izinli = (origin) => !origin || origin === 'null' || origin.startsWith('file:') || origin === process.env.CUTLOOM_DEMO_ORIGIN;
+
+export function kopruKur({ kayit = () => {}, port = PORT, httpIsle = null } = {}) {
+  let panel = null, sira = 0;
   const bekleyen = new Map();
-  const wss = new WebSocketServer({
-    host: '127.0.0.1',
-    port: PORT,
-    // Tarayıcıdaki sitelerin bağlanmasını engelle: panel dosyadan açılır.
-    verifyClient: ({ origin }) => !origin || origin === 'null' || origin.startsWith('file:') || origin === process.env.CUTLOOM_DEMO_ORIGIN,
+  const isleyiciler = {}; // tip → (mesaj, ws) ; araç çağrıları, asistan, dinleme
+
+  const sunucu = http.createServer((req, res) => {
+    if (httpIsle && httpIsle(req, res)) return;
+    res.writeHead(404); res.end();
   });
-  wss.on('error', (e) => {
-    hata = e.code === 'EADDRINUSE'
-      ? `Port ${PORT} kullanımda: başka bir Claude penceresi panele zaten bağlı olabilir. Onu kapatıp yeniden dene.`
-      : e.message;
-    kayit(hata);
+  const wss = new WebSocketServer({ server: sunucu, verifyClient: ({ origin }) => izinli(origin) });
+  wss.on('error', () => {}); // port hatası aşağıda sunucudan yakalanır
+  const hazir = new Promise((coz, red) => {
+    sunucu.once('error', (e) => red(e.code === 'EADDRINUSE' ? Object.assign(new Error(`Port ${port} kullanımda`), { code: 'EADDRINUSE' }) : e));
+    sunucu.listen(port, '127.0.0.1', () => { sunucu.on('error', (e) => kayit(e.message)); coz(); });
   });
+
+  const yolla = (ws, m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
+
   wss.on('connection', (ws) => {
-    if (panel && panel !== ws) panel.close(4000, 'Yeni panel bağlandı');
-    panel = ws;
-    kayit('Panel bağlandı');
-    ws.on('message', (veri) => {
+    ws.on('message', async (veri) => {
       let m;
       try { m = JSON.parse(veri); } catch { return; }
-      if (m.tip === 'merhaba') { ws.bilgi = m; return; }
+      if (m.tip === 'merhaba') {
+        ws.bilgi = m;
+        if (m.rol !== 'istemci') {
+          if (panel && panel !== ws) panel.close(4000, 'Yeni panel bağlandı');
+          panel = ws;
+          kayit('Panel bağlandı');
+          isleyiciler.panelGeldi?.(ws);
+        }
+        return;
+      }
+      if (m.tip && isleyiciler[m.tip]) {
+        try {
+          const sonuc = await isleyiciler[m.tip](m, ws);
+          if (m.id !== undefined) yolla(ws, { tip: 'yanit', id: m.id, ok: true, sonuc });
+        } catch (e) {
+          if (m.id !== undefined) yolla(ws, { tip: 'yanit', id: m.id, ok: false, hata: e.message });
+        }
+        return;
+      }
+      // panelden Premiere yanıtı
       const b = bekleyen.get(m.id);
-      if (!b) return;
+      if (!b || ws !== panel) return;
       bekleyen.delete(m.id);
       clearTimeout(b.zaman);
       m.ok ? b.coz(m.sonuc) : b.red(new Error(m.hata || 'Premiere komutu başarısız'));
     });
     ws.on('close', () => {
-      if (panel === ws) panel = null;
+      if (panel !== ws) return;
+      panel = null;
       for (const [id, b] of bekleyen) { clearTimeout(b.zaman); b.red(new Error('Panel bağlantısı koptu')); bekleyen.delete(id); }
     });
   });
 
   function gonder(islem, arg = {}, sure = 120000) {
-    if (hata) return Promise.reject(new Error(hata));
     if (!panel || panel.readyState !== 1) {
       return Promise.reject(new Error('Premiere paneli bağlı değil. Premiere Pro’da Pencere > Uzantılar > Cutloom panelini aç.'));
     }
@@ -51,10 +75,43 @@ export function kopruKur({ kayit = () => {} } = {}) {
     });
   }
 
-  // panelin etkinlik kartına bilgi satırı
-  function bildir(metin, tur = 'bilgi') {
-    if (panel && panel.readyState === 1) panel.send(JSON.stringify({ tip: 'kayit', metin, tur }));
-  }
+  // panelin kayıt satırı
+  const bildir = (metin, tur = 'bilgi') => yolla(panel, { tip: 'kayit', metin, tur });
+  const panele = (m) => yolla(panel, m);
 
-  return { gonder, bildir, bagli: () => !!panel, panelBilgi: () => panel?.bilgi, kapat: () => wss.close() };
+  return {
+    hazir, gonder, bildir, panele, isleyiciler,
+    bagli: () => !!panel, panelBilgi: () => panel?.bilgi,
+    kapat: () => { wss.close(); sunucu.close(); },
+  };
+}
+
+// Başka bir süreç merkez olduğunda: araçları ona yaptır.
+export function istemciKur({ port = PORT } = {}) {
+  let ws = null, sira = 0;
+  const bekleyen = new Map();
+  function baglan() {
+    return new Promise((coz, red) => {
+      const w = new WebSocket(`ws://127.0.0.1:${port}`);
+      w.once('open', () => { ws = w; w.send(JSON.stringify({ tip: 'merhaba', rol: 'istemci' })); coz(); });
+      w.once('error', red);
+      w.on('message', (veri) => {
+        let m; try { m = JSON.parse(veri); } catch { return; }
+        const b = bekleyen.get(m.id);
+        if (!b) return;
+        bekleyen.delete(m.id);
+        m.ok ? b.coz(m.sonuc) : b.red(new Error(m.hata));
+      });
+      w.on('close', () => {
+        if (ws === w) ws = null;
+        for (const [id, b] of bekleyen) { b.red(new Error('Cutloom servisiyle bağlantı koptu')); bekleyen.delete(id); }
+      });
+    });
+  }
+  async function cagir(ad, arg) {
+    if (!ws || ws.readyState !== 1) await baglan();
+    const id = ++sira;
+    return new Promise((coz, red) => { bekleyen.set(id, { coz, red }); ws.send(JSON.stringify({ tip: 'arac', id, ad, arg })); });
+  }
+  return { baglan, cagir, bagli: () => !!ws && ws.readyState === 1 };
 }

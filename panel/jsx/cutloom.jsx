@@ -401,7 +401,7 @@ function egriUygula(s, klip, egriler, t0, t1, ayna, guc, izNo, bulanik) {
     for (var j = 0; j < pts.length; j++) {
       var u = pts[j][0], v = pts[j][1], x = t0 + (t1 - t0) * u, deger;
       if (ad === 'olcek') deger = taban * (100 + (v - 100) * guc) / 100;
-      else if (ad === 'konum') deger = [taban[0] + v[0] * W * ayna * guc, taban[1] + v[1] * H * guc];
+      else if (ad === 'konum') deger = [taban[0] + v[0] * W * ayna * guc, taban[1] + v[1] * H * ayna * guc];
       else if (ad === 'aci') deger = v * ayna * guc;
       else deger = v;
       if (!p.isTimeVarying()) p.setTimeVarying(true);

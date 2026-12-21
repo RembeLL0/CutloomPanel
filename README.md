@@ -3,6 +3,21 @@
 Kurguyu Claude'a anlat, Premiere Pro'da yapsın. Sonuç hazır bir video değil; sekansında normal klipler,
 kesimler ve anahtar kareler olarak durur, son dokunuşu sen yaparsın.
 
+## Panel
+
+Solda menüler, ortada önizlemeli kartlar. Claude'a hiç yazmadan da elle kullanılır:
+
+- **Asistan:** konuşarak ya da yazarak kurgu. Mikrofona söylenen istek bilgisayarda yazıya dökülür, Claude Code yapar, sonucu sesli okur. Bağlantı durumu, zaman kodu ve küçük zaman çizelgesi (tıklanınca oynatma kafası oraya gider).
+- **Ana:** sessizlik kesme (eşik ayarlı), eee silme, zoom, oynatma kafasında kes / işaret, yedek.
+- **Geçiş:** Kamera, Işık, Film, Şekil, Flaş, Glitch ve Premiere sekmeleri; üstüne gelince önizleme oynar. Güç, süre, yön, renk, ses ve hareket bulanıklığı ayarı.
+- **Metin:** başlıklar, grafikler ve altyazı; yazıyı yaz, karta tıkla.
+- **Sound Lab:** ses efektleri (dinle / ekle), müziği kısma, ses eşitleme, ritim ve sahne algılama.
+- **Renk:** filtreler kendi karenle önizlenir; tüm sekansa ya da tek klibe.
+- **Sarsıntı:** hazır sarsıntılar, isteğe bağlı impact sesi.
+- **Ayarlar:** vurgu rengi, asistan sesi, kayıt.
+
+Claude açık değilken düğmeler için panel Cutloom servisini kendisi başlatır.
+
 ## Neler yapar
 
 - **Sessizlik ve "eee" temizliği:** sesi analiz eder, duraklamaları tüm izlerden siler, ses-görüntü senkronu bozulmaz.
@@ -17,7 +32,7 @@ kesimler ve anahtar kareler olarak durur, son dokunuşu sen yaparsın.
 - **Sarsıntı ve sahne algılama:** istenen anda vuruşlu sarsıntı; çekim değişimlerinde işaret ya da kesim.
 - **İşaretler:** kesit ve bölüm başlarına marker.
 - **Stiller:** YouTube kesiti, Reels/Shorts, podcast, belgesel.
-- **Yedek:** Claude ilk değişiklikten önce sekansın yedeğini alır; paneldeki "Yedeğe dön" ile geri dönülür.
+- **Yedek:** Cutloom ilk değişiklikten önce sekansın yedeğini alır; paneldeki "Yedeğe dön" ile geri dönülür.
 
 ## Kurulum
 
@@ -32,10 +47,14 @@ Gerekenler: Windows, Premiere Pro 2020 (14.0) ya da üstü, Claude Desktop ya da
 ## Nasıl çalışır
 
 ```
-Claude ──(MCP)──> sunucu (Node) ──(yerel WebSocket 127.0.0.1:47160)──> Premiere paneli ──> ExtendScript
+Claude ──(MCP)──> sunucu ─┐
+Panel düğmeleri ──────────┼─> Cutloom merkezi (yerel 127.0.0.1:47160) ──> Premiere paneli ──> ExtendScript
+Asistan → Claude Code ────┘
 ```
 
-- `sunucu/`: Claude'un kullandığı araçlar, ses analizi (ffmpeg), yazıya dökme (Whisper), grafik şablonları (`sablonlar.js`) ve renk filtreleri (`renk.js`).
+Merkezi kim önce açarsa (Claude ya da panelin başlattığı `servis.js`) o tutar; diğerleri ona bağlanır.
+
+- `sunucu/`: araçlar (`araclar.js`), merkez (`merkez.js`), servis (`servis.js`), MCP girişi (`index.js`), ses analizi (ffmpeg), yazıya dökme (Whisper), grafik şablonları (`sablonlar.js`) ve renk filtreleri (`renk.js`).
 - `panel/`: Premiere içindeki panel (CEP) ve sekansı düzenleyen komutlar (`jsx/cutloom.jsx`).
 - `stiller/`: kurgu tarifleri; yeni stil için yeni bir JSON dosyası eklemek yeterli.
 

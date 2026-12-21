@@ -53,6 +53,9 @@ try {
   if ($LASTEXITCODE -ne 0) { throw "npm install başarısız." }
 } finally { Pop-Location }
 $giris = Join-Path $Hedef 'sunucu\index.js'
+# panelin servisi bulup başlatabilmesi için
+$ayarYol = Join-Path (Split-Path $Hedef) 'ayar.json'
+[pscustomobject]@{ node = $nodeYol; servis = (Join-Path $Hedef 'sunucu\servis.js') } | ConvertTo-Json | ForEach-Object { [IO.File]::WriteAllText($ayarYol, $_, (New-Object Text.UTF8Encoding $false)) }
 
 # ---------- panel ----------
 Baslik "Premiere paneli kuruluyor"

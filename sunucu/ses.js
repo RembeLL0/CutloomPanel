@@ -102,3 +102,12 @@ export function srtYaz(satirlar, ad = 'altyazi') {
   fs.writeFileSync(yol, '\ufeff' + metin, 'utf8');
   return yol;
 }
+
+// Kısa sesli komutu metne çevirir (asistan mikrofonu)
+export async function metneDok(dosya, { dil = 'turkish' } = {}) {
+  const ses = await sesiOku(dosya);
+  if (ses.length < 1600) return '';
+  const p = await model();
+  const o = await p(ses, { language: dil, task: 'transcribe', chunk_length_s: 30 });
+  return String(o.text || '').replace(/[\ufffd]/g, '').trim();
+}

@@ -6,34 +6,219 @@
 <link rel="stylesheet" href="panel.css">
 </head>
 <body>
-  <header>
-    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="7" fill="#18181b"/>
-      <rect x="4" y="9.6" width="24" height="4.4" fill="#e4e4e7"/>
-      <rect x="4" y="18" width="24" height="4.4" fill="#e4e4e7"/>
-      <rect x="9.6" y="4" width="4.4" height="24" fill="#f5a524"/>
-      <rect x="18" y="4" width="4.4" height="24" fill="#f5a524"/>
-    </svg>
-    <b>Cutloom</b>
-    <span id="durum" class="durum kapali"><i></i><span>Claude bekleniyor</span></span>
-  </header>
+  <nav id="menu">
+    <div class="logo" title="Cutloom">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="7" fill="#232327"/>
+        <rect x="4" y="9.6" width="24" height="4.4" fill="#e4e4e7"/>
+        <rect x="4" y="18" width="24" height="4.4" fill="#e4e4e7"/>
+        <rect x="9.6" y="4" width="4.4" height="24" fill="#f5a524"/>
+        <rect x="18" y="4" width="4.4" height="24" fill="#f5a524"/>
+      </svg>
+    </div>
+  </nav>
 
-  <section id="bos">
-    <p>Claude’a ne istediğini yaz ya da söyle. Kurgu bu sekansa gelir.</p>
-    <ul>
-      <li>“Sessizlikleri ve eee’leri kes.”</li>
-      <li>“YouTube kesiti stilinde kurgula.”</li>
-      <li>“Her konu değişiminde zoom geçişi koy.”</li>
-      <li>“Altyazı ekle, satırda 3 kelime olsun.”</li>
-    </ul>
-  </section>
+  <main>
+    <!-- ASİSTAN -->
+    <section class="sayfa" id="sayfa-asistan">
+      <div class="hap-satir">
+        <span class="hap" id="hap-premiere"><i></i>Premiere</span>
+        <span class="hap" id="hap-servis"><i></i>Servis</span>
+        <span class="hap" id="hap-claude"><i></i>Claude</span>
+        <span class="hap" id="hap-ses"><i></i>Ses</span>
+      </div>
+      <div class="kure-alan">
+        <span id="zamankodu">00:00:00:00</span>
+        <canvas id="kure" width="340" height="340" title="Konuşmak için dokun"></canvas>
+        <span id="kure-durum">Hazır</span>
+      </div>
+      <div class="asistan-ayar">
+        <label><input type="checkbox" id="sesli"> Sesli yanıt</label>
+        <select id="ses-secimi" title="Yanıt sesi"></select>
+        <label title="Konuşma bitince kendisi gönderir"><input type="checkbox" id="oto-gonder" checked> Oto gönder</label>
+      </div>
+      <div id="konusma">
+        <div class="oneri" id="oneriler">
+          <button>Sessizlikleri ve eee’leri kes</button>
+          <button>YouTube kesiti tarzında kurgula</button>
+          <button>Burada whip geçişi koy, whoosh sesiyle</button>
+          <button>Karaoke altyazı ekle</button>
+          <button>Konuşmada müziği kıs, sesi -14 LUFS yap</button>
+        </div>
+      </div>
+      <canvas id="mini" height="108"></canvas>
+      <div class="komut">
+        <button class="mik" id="mik" title="Konuş"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+        <input type="text" id="komut" placeholder="Komut yaz… (ör. 12. saniyeye zoom geçişi)">
+        <button class="dugme ana" id="gonder">Gönder</button>
+      </div>
+    </section>
 
-  <section id="etkinlik" hidden></section>
+    <!-- ANA -->
+    <section class="sayfa" id="sayfa-ana">
+      <h1>Ana araçlar</h1>
+      <div class="kutu">
+        <h2>Sessizlikleri kes</h2>
+        <p class="not">Konuşma olmayan yerleri bulur, siler ve boşlukları kapatır.</p>
+        <div class="satirlar">
+          <label>Eşik</label><div class="alan"><input type="range" id="ses-esik" min="-55" max="-20" value="-35"><output data-icin="ses-esik" data-birim=" dB"></output></div>
+          <label>En kısa</label><div class="alan"><input type="range" id="ses-min" min="0.2" max="1.5" step="0.1" value="0.4"><output data-icin="ses-min" data-birim=" sn"></output></div>
+          <label>Nefes payı</label><div class="alan"><input type="range" id="ses-pay" min="0" max="0.3" step="0.02" value="0.12"><output data-icin="ses-pay" data-birim=" sn"></output></div>
+        </div>
+        <div class="dugmeler"><button class="dugme" data-is="sessizBul">Önce bul</button><button class="dugme ana" data-is="sessizSil">Bul ve sil</button></div>
+      </div>
+      <div class="kutu">
+        <h2>Eee’leri sil</h2>
+        <p class="not">Konuşmayı yazıya döker, eee / ıı / hmm gibi dolgu seslerini siler.</p>
+        <button class="dugme ana" data-is="dolgu">Dolguları sil</button>
+      </div>
+      <div class="kutu">
+        <h2>Zoom</h2>
+        <p class="not">Oynatma kafasından başlar.</p>
+        <div class="satirlar">
+          <label>Tür</label><select id="zoom-tur"><option value="ani">Ani (jump zoom)</option><option value="yumusak">Yumuşak</option></select>
+          <label>Ölçek</label><div class="alan"><input type="range" id="zoom-olcek" min="105" max="180" value="120"><output data-icin="zoom-olcek" data-birim="%"></output></div>
+          <label>Süre</label><div class="alan"><input type="range" id="zoom-sure" min="0.5" max="6" step="0.5" value="2"><output data-icin="zoom-sure" data-birim=" sn"></output></div>
+        </div>
+        <button class="dugme ana" data-is="zoom">Zoom ekle</button>
+      </div>
+      <div class="kutu">
+        <h2>Oynatma kafasında</h2>
+        <div class="dugmeler" style="margin-top:6px"><button class="dugme" data-is="kes">Kes</button><button class="dugme" data-is="isaret">İşaret koy</button></div>
+      </div>
+      <div class="kutu">
+        <h2>Yedek</h2>
+        <p class="not">Cutloom ilk değişiklikten önce kendisi yedek alır.</p>
+        <div class="dugmeler"><button class="dugme" data-is="yedekAl">Yedek al</button><button class="dugme" data-is="yedegeDon">Yedeğe dön</button></div>
+      </div>
+    </section>
 
-  <footer>
-    <button id="geri" title="Claude’un başlamadan önce aldığı yedeği açar">Yedeğe dön</button>
-    <span id="sekans"></span>
-  </footer>
+    <!-- GEÇİŞ -->
+    <section class="sayfa" id="sayfa-gecis">
+      <h1>Geçişler <span class="sayi" id="gecis-sayi"></span></h1>
+      <div class="sekmeler" id="gecis-sekme"></div>
+      <div class="ayarlar-ust">
+        <label>Güç<div class="alan"><input type="range" id="g-guc" min="0.4" max="2" step="0.1" value="1"><output data-icin="g-guc" data-birim="×"></output></div></label>
+        <label>Süre<div class="alan"><input type="range" id="g-sure" min="0.2" max="1.2" step="0.05" value="0.4"><output data-icin="g-sure" data-birim=" sn"></output></div></label>
+        <label>Yön<select id="g-yon"><option value="sag">Sağa</option><option value="sol">Sola</option><option value="asagi">Aşağı</option><option value="yukari">Yukarı</option></select></label>
+        <label>Ses<select id="g-ses"><option value="otomatik">Otomatik</option><option value="yok">Yok</option></select></label>
+        <label class="tam">Renk (ışık ve şekil)<div class="alan"><input type="color" id="g-renk" value="#f5a524"><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="g-bulanik" checked> Hareket bulanıklığı</label></div></label>
+      </div>
+      <p class="not">Karta tıkla: oynatma kafasına en yakın kesime eklenir. Üstüne gel: önizleme oynar.</p>
+      <div class="kartlar" id="gecis-kartlar"></div>
+    </section>
+
+    <!-- METİN -->
+    <section class="sayfa" id="sayfa-metin">
+      <h1>Metin ve grafik <span class="sayi" id="metin-sayi"></span></h1>
+      <div class="sekmeler" id="metin-sekme"></div>
+      <div id="metin-grafik">
+        <div class="ayarlar-ust">
+          <label class="tam">Yazı<input type="text" id="m-metin" placeholder="Kurgu artık çok kolay"></label>
+          <label>İkinci satır<input type="text" id="m-metin2" placeholder="isteğe bağlı"></label>
+          <label>Renk / süre<div class="alan"><input type="color" id="m-renk" value="#f5a524"><input type="range" id="m-sure" min="1" max="8" step="0.5" value="3"><output data-icin="m-sure" data-birim=" sn"></output></div></label>
+        </div>
+        <p class="not">Yazıyı yaz, karta tıkla: oynatma kafasına V2 ve üstündeki boş ize gelir.</p>
+        <div class="kartlar" id="metin-kartlar"></div>
+      </div>
+      <div id="metin-altyazi" hidden>
+        <div class="kutu">
+          <h2>Otomatik altyazı</h2>
+          <p class="not">Konuşmayı yazıya döker ve satır satır yerleştirir.</p>
+          <div class="satirlar">
+            <label>Stil</label><select id="a-stil"><option value="karaoke">Karaoke (kelime yanar)</option><option value="yigin">Yığın (büyük harf, kutulu)</option><option value="premiere">Premiere altyazı izi</option></select>
+            <label>Satırda</label><div class="alan"><input type="range" id="a-kelime" min="1" max="8" value="4"><output data-icin="a-kelime" data-birim=" kelime"></output></div>
+            <label>Renk</label><input type="color" id="a-renk" value="#f5a524">
+            <label>Konum</label><div class="alan"><input type="range" id="a-y" min="0.2" max="0.9" step="0.05" value="0.7"><output data-icin="a-y" data-yuzde="1"></output></div>
+          </div>
+          <div class="ekran" id="altyazi-onizle" style="padding-top:56.25%;margin-bottom:8px"></div>
+          <button class="dugme ana" data-is="altyazi">Altyazı ekle</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SES -->
+    <section class="sayfa" id="sayfa-ses">
+      <h1>Sound Lab</h1>
+      <div class="kutu">
+        <h2>Ses efektleri</h2>
+        <p class="not">▶ dinle, isme tıkla: oynatma kafasına A2 ve üstüne eklenir.</p>
+        <div class="sfx" id="sfx-kartlar"></div>
+      </div>
+      <div class="kutu">
+        <h2>Konuşmada müziği kıs</h2>
+        <div class="satirlar">
+          <label>Müzik izi</label><select id="mk-iz"><option>A2</option><option>A3</option><option>A4</option></select>
+          <label>Kısık</label><div class="alan"><input type="range" id="mk-db" min="-36" max="-6" value="-18"><output data-icin="mk-db" data-birim=" dB"></output></div>
+          <label>Normal</label><div class="alan"><input type="range" id="mk-normal" min="-18" max="0" value="-6"><output data-icin="mk-normal" data-birim=" dB"></output></div>
+        </div>
+        <button class="dugme ana" data-is="muzikKis">Müziği kıs</button>
+      </div>
+      <div class="kutu">
+        <h2>Ses eşitleme</h2>
+        <div class="satirlar">
+          <label>İz</label><select id="se-iz"><option>A1</option><option>A2</option><option>A3</option></select>
+          <label>Hedef</label><select id="se-hedef"><option value="-14">YouTube / Instagram / TikTok (-14 LUFS)</option><option value="-16">Podcast (-16 LUFS)</option><option value="-23">TV (-23 LUFS)</option></select>
+        </div>
+        <button class="dugme ana" data-is="esitle">Eşitle</button>
+      </div>
+      <div class="kutu">
+        <h2>Ritim ve sahne</h2>
+        <div class="satirlar">
+          <label>Müzik izi</label><select id="rt-iz"><option>A2</option><option>A1</option><option>A3</option></select>
+          <label>Kesim</label><label style="color:var(--yazi)"><input type="checkbox" id="rt-kes"> İşaretlerde V1’i kes</label>
+        </div>
+        <div class="dugmeler"><button class="dugme" data-is="ritim">Vuruşları işaretle</button><button class="dugme" data-is="sahne">Çekim değişimlerini bul</button></div>
+      </div>
+    </section>
+
+    <!-- RENK -->
+    <section class="sayfa" id="sayfa-renk">
+      <h1>Renk <span class="sayi" id="renk-sayi"></span></h1>
+      <div class="ayarlar-ust">
+        <label>Güç<div class="alan"><input type="range" id="r-guc" min="0.2" max="1.5" step="0.1" value="1"><output data-icin="r-guc" data-birim="×"></output></div></label>
+        <label>Uygulanacak<select id="r-kapsam"><option value="hepsi">Tüm sekans</option><option value="klip">Oynatma kafasındaki klip</option></select></label>
+      </div>
+      <p class="not">Lumetri Renk ile uygulanır, sonra elle değiştirilebilir. Önizleme oynatma kafasındaki kareyle.</p>
+      <div class="kartlar" id="renk-kartlar"></div>
+    </section>
+
+    <!-- SARSINTI -->
+    <section class="sayfa" id="sayfa-sarsinti">
+      <h1>Sarsıntı</h1>
+      <div class="ayarlar-ust">
+        <label class="tam"><span style="display:flex;align-items:center;gap:5px;color:var(--yazi)"><input type="checkbox" id="s-ses"> Impact sesi de ekle</span></label>
+      </div>
+      <p class="not">Oynatma kafasındaki ana anahtar kareyle sarsıntı ekler (kesmeden).</p>
+      <div class="kartlar" id="sarsinti-kartlar"></div>
+    </section>
+
+    <!-- AYARLAR -->
+    <section class="sayfa" id="sayfa-ayarlar">
+      <h1>Ayarlar</h1>
+      <div class="kutu">
+        <h2>Vurgu rengi</h2>
+        <div class="renk-secim" id="tema" style="margin-top:6px"></div>
+      </div>
+      <div class="kutu">
+        <h2>Asistan</h2>
+        <p class="not" id="asistan-bilgi">Asistan, bilgisayardaki Claude Code ile çalışır. Düğmeler onsuz da çalışır.</p>
+        <button class="dugme" id="sifirla">Konuşmayı sıfırla</button>
+      </div>
+      <div class="kutu">
+        <h2>Bağlantı</h2>
+        <p class="not" id="baglanti-bilgi"></p>
+      </div>
+      <div class="kutu">
+        <h2>Kayıt</h2>
+        <div id="kayit-tam"></div>
+      </div>
+    </section>
+
+    <footer id="alt"><i></i><span id="son-kayit">Servis bekleniyor</span><span id="sekans"></span></footer>
+  </main>
+  <div id="kayit" hidden></div>
+  <div id="bildirim"></div>
   <script src="panel.js"></script>
 </body>
 </html>

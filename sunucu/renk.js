@@ -99,7 +99,7 @@ export const LUMETRI_AD = {
 };
 
 export function filtreListesi() {
-  return Object.entries(FILTRELER).map(([ad, f]) => ({ ad, aciklama: f.aciklama }));
+  return Object.entries(FILTRELER).map(([ad, f]) => ({ ad, aciklama: f.aciklama, css: f.css }));
 }
 
 // .cube dosyası üretir (33³), yolunu döner
