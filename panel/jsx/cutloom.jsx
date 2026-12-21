@@ -99,7 +99,8 @@ function anahtar(ozellik, klip, x, deger, yumusak) {
   var t = kz(klip, x);
   ozellik.addKey(t);
   ozellik.setValueAtKey(t, deger, true);
-  if (yumusak) { try { ozellik.setInterpolationTypeAtKey(t, 5, true); } catch (e) {} }
+  var ara = typeof yumusak === 'string' ? ARA[yumusak] : (yumusak ? 5 : null);
+  if (ara !== null && ara !== undefined) { try { ozellik.setInterpolationTypeAtKey(t, ara, true); } catch (e) {} }
 }
 
 function qeSekans() {
@@ -263,12 +264,13 @@ K.zoom = function (a) {
       }
       return noktalar[noktalar.length - 1][1];
     };
-    if (!ilk) anahtar(sc, k, kb, deger(kb), true);
+    var eg = a.egri || 'y';
+    if (!ilk) anahtar(sc, k, kb, deger(kb), eg);
     for (var n = 0; n < noktalar.length; n++) {
       var x = noktalar[n][0];
-      if (x >= kb - 1e-6 && x <= ke + 1e-6) anahtar(sc, k, x, noktalar[n][1], true);
+      if (x >= kb - 1e-6 && x <= ke + 1e-6) anahtar(sc, k, x, noktalar[n][1], eg);
     }
-    if (!son_) anahtar(sc, k, ke, deger(ke), true);
+    if (!son_) anahtar(sc, k, ke, deger(ke), eg);
   }
   return { tur: 'yumusak', klipSayisi: L.length, olcek: olcek };
 };
@@ -395,7 +397,9 @@ function egriUygula(s, klip, egriler, t0, t1, ayna, guc, izNo, bulanik) {
     if (ad === 'bulanik' && (bulanik === 'yok' || tr)) continue;
     var p = ozellikAl(s, klip, ad, izNo, tr);
     if (!p) continue;
-    var taban = p.isTimeVarying() ? null : p.getValue();
+    var taban = null;
+    if (!p.isTimeVarying()) taban = p.getValue();
+    else { try { taban = p.getValueAtTime(kz(klip, t0)); } catch (e) { taban = null; } }
     if (ad === 'olcek' && typeof taban !== 'number') taban = 100;
     if (ad === 'konum' && !(taban && taban.length === 2)) taban = [W / 2, H / 2];
     for (var j = 0; j < pts.length; j++) {
@@ -660,16 +664,7 @@ K.hiz = function (a) {
   if (son <= bas) throw new Error('Hız aralığı geçersiz.');
   app.enableQE();
   bolHepsi(s, bas); bolHepsi(s, son);
-  var q = qeSekans(), izler2 = [q.getVideoTrackAt(izNo), q.getAudioTrackAt(izNo)];
-  for (var k = 0; k < izler2.length; k++) {
-    var iz = izler2[k]; if (!iz) continue;
-    for (var i = iz.numItems - 1; i >= 0; i--) {
-      var it = iz.getItemAt(i);
-      if (!it || it.type === 'Empty') continue;
-      var b = sn(it.start), e = sn(it.end);
-      if (b >= bas - kare(s) / 2 && e <= son + kare(s) / 2) { it.setSpeed(oran, '', !!a.ters, true, true); n++; }
-    }
-  }
+  n = hizVer(s, izNo, bas, son, oran, !!a.ters);
   if (!n) throw new Error('Bu aralıkta klip yok.');
   return { hiz: Math.round(oran * 100), ters: !!a.ters, klip: n, yeniSure: Math.round((son - bas) / oran * 100) / 100 };
 };
@@ -742,6 +737,111 @@ K.kameraSec = function (a) {
     }
   }
   return { cekim: a.parcalar.length, klip: n };
+};
+
+function hizVer(s, izNo, bas, son, oran, ters) {
+  var q = qeSekans(), izler2 = [q.getVideoTrackAt(izNo), q.getAudioTrackAt(izNo)], n = 0, y = kare(s) / 2;
+  for (var k = 0; k < izler2.length; k++) {
+    var iz = izler2[k]; if (!iz) continue;
+    for (var i = iz.numItems - 1; i >= 0; i--) {
+      var it = iz.getItemAt(i);
+      if (!it || it.type === 'Empty') continue;
+      var b = sn(it.start), e = sn(it.end);
+      if (b >= bas - y && e <= son + y) { it.setSpeed(oran, '', ters, true, true); n++; }
+    }
+  }
+  return n;
+}
+
+// hız rampası: aralık parçalara bölünür, her parçaya eğriye göre hız verilir (sondan başa, kayma bozmasın)
+var RAMPA = {
+  'yavasla-hizlan': function (u, a, b) { return 1 - (1 - a) * Math.sin(Math.PI * u); },
+  'hizli-yavas-hizli': function (u, a, b) { return a + (b - a) * (1 - Math.sin(Math.PI * u)); },
+  'yavasla': function (u, a, b) { return 1 - (1 - a) * u * u * (3 - 2 * u); },
+  'hizlan': function (u, a, b) { return 1 + (b - 1) * u * u * (3 - 2 * u); }
+};
+K.hizRampa = function (a) {
+  var s = sekans(), bas = oturt(s, a.bas), son = oturt(s, a.son), izNo = a.iz || 0, n = a.parca || 8, f = RAMPA[a.egri || 'yavasla-hizlan'];
+  if (!f) throw new Error('Rampa yok: ' + a.egri);
+  if (son <= bas) throw new Error('Aralık geçersiz.');
+  app.enableQE();
+  var sinir = [], i;
+  for (i = 0; i <= n; i++) sinir.push(oturt(s, bas + (son - bas) * i / n));
+  for (i = 0; i <= n; i++) bolHepsi(s, sinir[i]);
+  var hizlar = [], yeni = 0, klip = 0;
+  for (i = n - 1; i >= 0; i--) {
+    if (sinir[i + 1] <= sinir[i]) continue;
+    var o = Math.max(0.1, f((i + 0.5) / n, (a.enYavas || 30) / 100, (a.enHizli || 250) / 100));
+    o = Math.round(o * 100) / 100;
+    klip += hizVer(s, izNo, sinir[i], sinir[i + 1], o, false);
+    hizlar.unshift(Math.round(o * 100));
+    yeni += (sinir[i + 1] - sinir[i]) / o;
+  }
+  if (!klip) throw new Error('Bu aralıkta klip yok.');
+  return { egri: a.egri || 'yavasla-hizlan', parca: hizlar.length, hizlar: hizlar, eskiSure: Math.round((son - bas) * 100) / 100, yeniSure: Math.round(yeni * 100) / 100 };
+};
+
+// klip giriş / çıkış animasyonları (u: 0 başlangıç, 1 yerine oturmuş)
+var ANIM = {
+  'sola-kay':  { not: 'Sağdan kayarak gelir', e: [['konum', 'y', [[0, [1, 0]], [1, [0, 0]]]], ['opak', 'd', [[0, 0], [0.3, 100]]]] },
+  'saga-kay':  { not: 'Soldan kayarak gelir', e: [['konum', 'y', [[0, [-1, 0]], [1, [0, 0]]]], ['opak', 'd', [[0, 0], [0.3, 100]]]] },
+  'yuksel':    { not: 'Alttan yükselir', e: [['konum', 'y', [[0, [0, 0.25]], [1, [0, 0]]]], ['opak', 'y', [[0, 0], [0.6, 100]]]] },
+  'dus':       { not: 'Yukarıdan düşüp seker', e: [['konum', 'd', [[0, [0, -0.6]], [0.55, [0, 0]], [0.72, [0, -0.05]], [0.86, [0, 0]], [1, [0, 0]]]]] },
+  'buyu':      { not: 'Küçükten büyüyüp oturur', e: [['olcek', 'y', [[0, 0], [0.7, 108], [1, 100]]], ['opak', 'd', [[0, 0], [0.2, 100]]]] },
+  'zipla':     { not: 'Zıplayarak gelir', e: [['olcek', 'y', [[0, 60], [0.5, 112], [0.75, 96], [1, 100]]], ['opak', 'd', [[0, 0], [0.25, 100]]]] },
+  'don':       { not: 'Dönerek büyür', e: [['aci', 'y', [[0, -180], [1, 0]]], ['olcek', 'y', [[0, 0], [1, 100]]]] },
+  'yaklas':    { not: 'Yakından bulanık gelip netleşir', e: [['olcek', 'y', [[0, 140], [1, 100]]], ['opak', 'y', [[0, 0], [0.5, 100]]], ['bulanik', 'y', [[0, 50], [1, 0]]]] },
+  'sallan':    { not: 'Sarkaç gibi sallanıp durur', e: [['aci', 'y', [[0, 14], [0.3, -8], [0.6, 4], [1, 0]]], ['opak', 'd', [[0, 0], [0.2, 100]]]] },
+  'belir':     { not: 'Yavaşça belirir', e: [['opak', 'y', [[0, 0], [1, 100]]]] }
+};
+function tersEgri(egriler) {
+  var c = [];
+  for (var i = 0; i < egriler.length; i++) {
+    var p = [], e = egriler[i][2];
+    for (var j = e.length - 1; j >= 0; j--) p.push([1 - e[j][0], e[j][1]]);
+    c.push([egriler[i][0], egriler[i][1], p]);
+  }
+  return c;
+}
+function egriliAra(egriler, ara) {
+  if (!ara) return egriler;
+  var c = [];
+  for (var i = 0; i < egriler.length; i++) c.push([egriler[i][0], ara, egriler[i][2]]);
+  return c;
+}
+K.anim = function (a) {
+  var s = sekans(), izNo = a.iz === undefined ? 1 : a.iz, tarif = ANIM[a.tur];
+  if (!tarif) throw new Error('Animasyon yok: ' + a.tur);
+  var klip = klipBul(s, a.zaman, izNo);
+  if (!klip) throw new Error('V' + (izNo + 1) + ' izinde ' + a.zaman + '. saniyede klip yok.');
+  var kb = sn(klip.start), ke = sn(klip.end), d = Math.min(a.sure || 0.5, (ke - kb) / 2), yon = a.yon || 'giris', n = 0;
+  var egr = egriliAra(tarif.e, a.egri);
+  if (yon === 'giris' || yon === 'ikisi') n += egriUygula(s, klip, egr, kb, kb + d, 1, a.guc || 1, izNo, 'gauss').anahtar;
+  if (yon === 'cikis' || yon === 'ikisi') n += egriUygula(s, klip, tersEgri(egr), ke - kare(s) - d, ke - kare(s), 1, a.guc || 1, izNo, 'gauss').anahtar;
+  return { tur: a.tur, yon: yon, iz: 'V' + (izNo + 1), bas: kb, son: ke, anahtarKare: n };
+};
+K.animListesi = function () {
+  var l = [];
+  for (var k in ANIM) if (ANIM.hasOwnProperty(k)) l.push({ ad: k, not: ANIM[k].not });
+  return l;
+};
+
+// takip: klibin konumunu noktalara göre kaydırır (noktalar: [[t, dx, dy]] kare oranı)
+K.takipUygula = function (a) {
+  var s = sekans(), st = s.getSettings(), W = st.videoFrameWidth, H = st.videoFrameHeight, izNo = a.iz === undefined ? 1 : a.iz;
+  var klip = klipBul(s, a.bas, izNo);
+  if (!klip) throw new Error('V' + (izNo + 1) + ' izinde ' + a.bas + '. saniyede takip edilecek klip yok (önce yazı ya da grafik koy).');
+  var p = hareket(klip, 0), v = p.isTimeVarying() ? null : p.getValue();
+  if (!v || v.length !== 2) v = [0.5, 0.5];
+  var oranli = v[0] <= 2 && v[1] <= 2, n = 0, ke = sn(klip.end);
+  if (p.isTimeVarying()) p.setTimeVarying(false);
+  for (var i = 0; i < a.noktalar.length; i++) {
+    var t = a.noktalar[i][0];
+    if (t < sn(klip.start) || t > ke) continue;
+    anahtar(p, klip, t, [v[0] + a.noktalar[i][1] * (oranli ? 1 : W), v[1] + a.noktalar[i][2] * (oranli ? 1 : H)], 'd');
+    n++;
+  }
+  return { iz: 'V' + (izNo + 1), anahtarKare: n };
 };
 
 function cutloomCalistir(json) {

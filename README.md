@@ -8,13 +8,13 @@ kesimler ve anahtar kareler olarak durur, son dokunuşu sen yaparsın.
 Solda menüler, ortada önizlemeli kartlar. Claude'a hiç yazmadan da elle kullanılır:
 
 - **Asistan:** konuşarak ya da yazarak kurgu. Mikrofona söylenen istek bilgisayarda yazıya dökülür, Claude Code yapar, sonucu sesli okur. Bağlantı durumu, zaman kodu ve küçük zaman çizelgesi (tıklanınca oynatma kafası oraya gider).
-- **Ana:** sessizlik kesme (eşik ayarlı), eee silme, zoom, hız (yavaş çekim, hızlı, geri oynatma), çoklu ekran, podcast kamerası, oynatma kafasında kes / işaret, yedek.
+- **Ana:** sessizlik kesme (eşik ayarlı), eee silme, zoom (eğri seçimli), hız ve hız rampası (eğrisi çizilir), çoklu ekran, podcast kamerası, oynatma kafasında kes / işaret, yedek.
 - **Geçiş:** Kamera, Işık, Film, Şekil, Flaş, Glitch ve Premiere sekmeleri; üstüne gelince önizleme oynar. Güç, süre, yön, renk, ses ve hareket bulanıklığı ayarı.
-- **Metin:** başlıklar, grafikler ve altyazı; yazıyı yaz, karta tıkla.
-- **Sound Lab:** seslendirme, ses karakteri (telefon, telsiz, su altı, megafon), ses efektleri (dinle / ekle), müziği kısma, ses eşitleme, ritim ve sahne algılama.
+- **Metin:** başlıklar, grafikler (isteğe bağlı parlama), Anim (10 giriş/çıkış animasyonu), Takip (karede noktaya tıkla, yazı onu izlesin) ve altyazı.
+- **Sound Lab:** seslendirme, ses karakteri (telefon, telsiz, su altı, megafon) ve gürültü azaltma, ses efektleri (dinle / ekle), müziği kısma, ses eşitleme, ritim ve sahne algılama.
 - **Renk:** filtreler kendi karenle önizlenir; tüm sekansa ya da tek klibe.
 - **Sarsıntı:** hazır sarsıntılar, isteğe bağlı impact sesi.
-- **Arka plan:** 6 hareketli arka plan, 8 renk paleti; TikTok / Reels / Shorts / YouTube güvenli alan kılavuzu.
+- **Arka plan:** 6 hareketli arka plan, 8 renk paleti, videodan 3D karusel; TikTok / Reels / Shorts / YouTube güvenli alan kılavuzu.
 - **Yayın:** videodan kapak (1280×720), kareyi PNG kaydetme, dikey / kare / 4:5 kopya, YouTube zaman damgaları.
 - **Ayarlar:** vurgu rengi, asistan sesi, kayıt.
 
@@ -33,7 +33,9 @@ Claude açık değilken düğmeler için panel Cutloom servisini kendisi başlat
 - **Ses:** 10 ses efekti (whoosh, impact, riser, pop, tık, ding, glitch, flaş…; ffmpeg ile üretilir), konuşmada müziği kısma, ses eşitleme (-14 LUFS vb.), müzik vuruşlarına işaret ya da kesim.
 - **Seslendirme:** metni bilgisayarın Türkçe sesiyle okur ve sekansa koyar (internet gerekmez).
 - **Ses karakteri:** konuşmaya telefon, telsiz, su altı ya da megafon sesi.
-- **Hız:** yavaş çekim, hızlandırma, geri oynatma.
+- **Hız:** yavaş çekim, hızlandırma, geri oynatma; hız rampası (normal→yavaş→normal gibi).
+- **Animasyon ve takip:** yazı/grafik kliplerine giriş-çıkış animasyonu; bir noktayı takip edip yazıyı ona yapıştırma.
+- **3D karusel ve parlama:** videodan alınan karelerle dönen karusel; grafiklere ışık halesi.
 - **Çoklu ekran ve podcast:** iki çekimi yan yana / üst alta / köşede; çok kameralı podcast'te konuşanın kamerası.
 - **Format:** sekansın dikey (9:16), kare (1:1) ya da 4:5 kopyası.
 - **Kapak ve bölümler:** videodan YouTube kapağı, kare PNG, işaretlerden zaman damgaları (masaüstü/Cutloom klasörüne).

@@ -10,7 +10,7 @@ import { KATMAN_GECISLERI } from './sablonlar.js';
 import { sfxListesi, sfxUret, gecisSesi, yukseklik, vuruslar, sahneler } from './sesler.js';
 import { filtreListesi, lumetriAyar, lutYaz, LUMETRI_AD } from './renk.js';
 import { PALETLER, ARKAPLANLAR, KILAVUZ_PLATFORM } from './sablonlar.js';
-import { seslendir, seslendirmeSesleri, SES_KARAKTERI, sesKarakteri, ciktiKlasoru, kaynaktanKare, kapakYap, zamanDamgalari, konusanaGore, wavSure } from './araclar2.js';
+import { seslendir, seslendirmeSesleri, SES_KARAKTERI, sesKarakteri, ciktiKlasoru, kaynaktanKare, kapakYap, zamanDamgalari, konusanaGore, wavSure, kucukKare, noktaTakip } from './araclar2.js';
 
 const GECIS_ADLARI = ['zoom', 'zoom-disi', 'whip', 'whip-dikey', 'kayma', 'kayma-dikey', 'spin', 'spin-zoom', 'yuvarlan', 'sarsinti', 'vurus', 'ziplama', 'elastik', 'glitch', 'karart', 'bulanik', 'kayma-capraz', 'whip-zoom', 'dusme', 'yukselme', 'sallanma', 'firlat', 'nabiz', 'titreme', 'flas-zoom', 'dondur-kucult', 'zoom-bulanik', 'egim', 'geri-tep'];
 export { GECIS_ADLARI };
@@ -21,7 +21,7 @@ export const TALIMAT = `Cutloom, Premiere Pro'daki açık sekansı düzenler. Ku
 2. Düzenlemeden önce yedek otomatik alınır; kullanıcı beğenmezse yedege_don.
 3. Önce silme işleri (sessizlikleri_bul + araliklari_sil, yaziya_dok ile eee/tekrar temizliği), SONRA zoom, geçiş, işaret ve altyazı. Silme sonrası zamanlar kayar: yaziya_dok ve premiere_durum'u yeniden çağır (yazı önbellekte, hızlıdır).
 4. Kullanıcı bir stil söylerse stil_getir ile tarifini al ve adımlarını uygula.
-5. Kesimler bittikten sonra süsleme: geçiş (gecis_listesi), grafik (grafik_listesi: alt bant, başlık, vurgu kelimesi, ok, anket…), renk (renk_listesi). Abartma: kullanıcı istemedikçe birkaç saniyede bir değil, anlamlı yerlerde kullan.
+5. Kesimler bittikten sonra süsleme: geçiş (gecis_listesi), grafik (grafik_listesi: alt bant, başlık, vurgu kelimesi, ok, anket…), renk (renk_listesi), yazı/grafik animasyonu (anim_listesi), hız ve hız rampası, takip, karusel, arka plan, seslendirme. Abartma: kullanıcı istemedikçe birkaç saniyede bir değil, anlamlı yerlerde kullan.
 6. İş bitince ne yaptığını tek kısa paragrafta söyle. Her şey Premiere'de normal klip ve anahtar kare olarak durur; kullanıcı elle düzeltebilir.`;
 
 export function araclariKur({ kopru }) {
@@ -129,6 +129,7 @@ export function araclariKur({ kopru }) {
       tur: z.enum(['ani', 'yumusak']).default('ani'),
       gecis: z.number().min(0.05).default(0.4).describe('yumusak için yaklaşma süresi'),
       geri_don: z.boolean().default(true),
+      egri: z.enum(['y', 'd', 's']).default('y').describe('yumusak için eğri: y yumuşak (bezier), d doğrusal, s sert (sıçrayarak)'),
       iz: z.number().int().min(0).default(0),
     },
     (a) => kopru.gonder('zoom', { ...a, geriDon: a.geri_don }), { degistirir: true });
@@ -288,6 +289,7 @@ export function araclariKur({ kopru }) {
       y: z.number().min(0).max(1).optional(),
       boyut: z.number().min(0.03).max(0.5).optional(),
       sure: z.number().min(0.3).max(60).optional(),
+      parlama: z.number().min(0).max(3).optional().describe('ışık halesi gücü (0 yok, 1 normal)'),
       iz: z.number().int().min(1).default(1),
     },
     async (a) => {
@@ -491,6 +493,57 @@ export function araclariKur({ kopru }) {
       const g = await grafikUret('kilavuz', { platform: a.platform, sure: Math.min(sure, 60) }, { W: d.genislik, H: d.yukseklik, fps: 1 });
       return kopru.gonder('grafikEkle', { dosya: g.dosya, zaman: a.zaman, sure: g.sure, iz: Math.max(1, d.izler.filter((i) => /^V/.test(i.iz)).length) }, 60000);
     });
+
+  // ---------- hız rampası, animasyon, karusel, takip ----------
+  arac('hiz_rampasi', 'Hız rampası',
+    'Aralıkta hızı eğriyle değiştirir (parçalara bölüp her parçaya ayrı hız verir). egri: yavasla-hizlan (normal→yavaş→normal), hizli-yavas-hizli (hızlı→normal→hızlı), yavasla, hizlan. en_yavas / en_hizli: yüzde.',
+    { bas: sn, son: sn, egri: z.enum(['yavasla-hizlan', 'hizli-yavas-hizli', 'yavasla', 'hizlan']).default('yavasla-hizlan'), en_yavas: z.number().min(10).max(95).default(30), en_hizli: z.number().min(105).max(800).default(250), parca: z.number().int().min(3).max(16).default(8), iz: z.number().int().min(0).default(0) },
+    async (a) => kopru.gonder('hizRampa', { bas: a.bas, son: a.son, egri: a.egri, enYavas: a.en_yavas, enHizli: a.en_hizli, parca: a.parca, iz: a.iz }), { degistirir: true });
+
+  arac('anim_listesi', 'Animasyonlar', 'Yazı ve grafik klipleri için giriş/çıkış animasyonlarını listeler.', {}, async () => kopru.gonder('animListesi'));
+
+  arac('anim', 'Animasyon',
+    'Bir klibe (genelde V2 ve üstündeki yazı, grafik, logo) giriş ve/veya çıkış animasyonu verir; anahtar kareyle, sonradan düzenlenebilir. tur için anim_listesi. yon: giris, cikis, ikisi. egri: y yumuşak, d doğrusal, s sert.',
+    { zaman: sn, tur: z.string(), yon: z.enum(['giris', 'cikis', 'ikisi']).default('giris'), sure: z.number().min(0.1).max(3).default(0.5), guc: z.number().min(0.2).max(3).default(1), egri: z.enum(['y', 'd', 's']).optional(), iz: z.number().int().min(0).default(1) },
+    async (a) => kopru.gonder('anim', a), { degistirir: true });
+
+  arac('karusel', '3D karusel',
+    'Videodan kareler alıp dönen 3D karusel grafiği yapar ve koyar. zamanlar verilmezse sekanstan eşit aralıklı "adet" kare alınır. palet verilirse arkası dolu olur, "yok" ise şeffaf.',
+    { zaman: sn, sure: z.number().min(2).max(20).default(5), adet: z.number().int().min(3).max(10).default(6), zamanlar: z.array(sn).optional(), palet: z.enum([...Object.keys(PALETLER), 'yok']).default('gece'), iz: z.number().int().min(1).default(1) },
+    async (a) => {
+      const d = await kopru.gonder('durum');
+      const v = d.izler.filter((i) => /^V/.test(i.iz)).flatMap((i) => i.klipler).filter((c) => c.dosya && !/\.(mov|png|wav|mp3)$/i.test(c.dosya));
+      if (!v.length) throw new Error('Sekansta görüntülü klip yok.');
+      const zl = a.zamanlar?.length ? a.zamanlar : Array.from({ length: a.adet }, (_, i) => d.sure * (i + 0.5) / a.adet);
+      kopru.bildir('Kareler alınıyor…', 'adim');
+      const resimler = [];
+      for (const t of zl) {
+        const k = v.find((c) => t >= c.bas && t < c.son) || v[0];
+        try { resimler.push(await kucukKare(k.dosya, Math.max(0, k.kaynakBas + (Math.min(Math.max(t, k.bas), k.son) - k.bas)))); } catch { /* geç */ }
+      }
+      if (resimler.length < 3) throw new Error('Karusel için en az 3 kare gerekli; görüntü alınamadı.');
+      kopru.bildir('Karusel çiziliyor…', 'adim');
+      const p = { resimler, sure: a.sure, oran: d.yukseklik / d.genislik };
+      if (a.palet !== 'yok') p.palet = a.palet;
+      const g = await grafikUret('karusel', p, { W: d.genislik, H: d.yukseklik, fps: d.kareHizi });
+      return { kare: resimler.length, ...(await kopru.gonder('grafikEkle', { dosya: g.dosya, zaman: a.zaman, sure: g.sure, iz: a.iz }, 180000)) };
+    }, { degistirir: true });
+
+  arac('takip', 'Takip',
+    'V1’deki görüntüde bir noktayı (x, y: 0-1) bas’tan son’a kadar takip eder ve hedef izdeki klibi (yazı, ok, grafik) o noktayla birlikte hareket ettirir. Hedef klibin konum anahtar kareleri yenilenir.',
+    { x: z.number().min(0).max(1), y: z.number().min(0).max(1), bas: sn, son: sn, iz: z.number().int().min(1).default(1) },
+    async (a) => {
+      if (a.son <= a.bas) throw new Error('Aralık geçersiz.');
+      const d = await kopru.gonder('durum');
+      const k = izKlipleri(d, 'V1').find((c) => a.bas >= c.bas - 0.05 && a.bas < c.son);
+      if (!k) throw new Error(`V1’de ${a.bas}. saniyede klip yok.`);
+      const son = Math.min(a.son, k.son);
+      kopru.bildir('Nokta takip ediliyor…', 'adim');
+      const r = await noktaTakip(k.dosya, k.kaynakBas + (a.bas - k.bas), son - a.bas, a.bas, a.x, a.y, { oran: d.genislik / d.yukseklik });
+      const [, x0, y0] = r.noktalar[0];
+      const sonuc = await kopru.gonder('takipUygula', { iz: a.iz, bas: a.bas, noktalar: r.noktalar.map(([t, x, y]) => [t, x - x0, y - y0]) });
+      return { ...sonuc, guven: r.guven, sure: Math.round((son - a.bas) * 100) / 100 };
+    }, { degistirir: true });
 
   arac('stil_listesi', 'Stiller', 'Hazır kurgu stillerini listeler.', {}, async () =>
     fs.readdirSync(STIL).filter((f) => f.endsWith('.json')).map((f) => {

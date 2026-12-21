@@ -536,6 +536,32 @@ SABLONLAR.kilavuz = {
   },
 };
 
+// 3D karusel: videodan alınan kareler bir halka üzerinde döner (p.resimler: data URI listesi)
+SABLONLAR.karusel = {
+  gizli: true, aciklama: '3D karusel', alanlar: {}, sure: 5,
+  ciz({ W, H, t, d, p }) {
+    const R = p.resimler || [], n = R.length || 1, { g, c } = gc(t, d, 0.5, 0.4);
+    const k = Math.min(W, H), kw = k * (W > H ? 0.42 : 0.62), kh = kw * (p.oran || 9 / 16), rx = W * (W > H ? 0.33 : 0.36), cy = H * 0.5;
+    const donus = (p.hiz ?? 0.35) * t * Math.PI * 2 / n * n / 2 + (1 - cik(g)) * Math.PI * 0.6;
+    const ogeler = R.map((r, i) => {
+      const a = (i / n) * Math.PI * 2 + donus, z = Math.cos(a);
+      return { r, x: W / 2 + Math.sin(a) * rx, z, s: 0.55 + 0.45 * (z + 1) / 2, aci: -Math.sin(a) * 12 };
+    }).sort((x, y) => x.z - y.z);
+    let o = '';
+    if (p.palet) { const [z0, a0, b0] = PALETLER[p.palet] || PALETLER.gece; o += `<radialGradient id="kz"><stop offset="0" stop-color="${a0}" stop-opacity="0.55"/><stop offset="1" stop-color="${z0}"/></radialGradient><rect width="${W}" height="${H}" fill="${z0}"/><rect width="${W}" height="${H}" fill="url(#kz)"/>`; }
+    o += `<g opacity="${c * Math.min(1, g * 2)}">`;
+    for (const e of ogeler) {
+      const w = kw * e.s, h = kh * e.s, karart = 0.55 * (1 - (e.z + 1) / 2);
+      o += `<g transform="translate(${e.x} ${cy}) skewY(${e.aci * 0.3}) scale(${Math.max(0.15, Math.abs(Math.cos(e.aci * Math.PI / 30)))} 1)">` +
+        `<rect x="${-w / 2 - 3}" y="${-h / 2 - 3}" width="${w + 6}" height="${h + 6}" rx="${k * 0.012}" fill="#fff" opacity="0.9"/>` +
+        `<image x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice" href="${e.r}" xlink:href="${e.r}"/>` +
+        `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="#000" opacity="${karart}"/>` +
+        `<rect x="${-w / 2}" y="${h / 2 + h * 0.04}" width="${w}" height="${h * 0.22}" fill="#000" opacity="0.25"/></g>`;
+    }
+    return o + '</g>';
+  },
+};
+
 export const VARSAYILAN_RENK = '#f5a524';
 
 // t anındaki kare: tam SVG belgesi
@@ -543,6 +569,12 @@ export function svgCiz(ad, p, t, W, H) {
   const s = SABLONLAR[ad] || KATMAN_GECISLERI[ad];
   if (!s) throw new Error(`Grafik şablonu yok: ${ad}`);
   const d = p.sure || s.sure || 0.8;
-  const ic = s.ciz({ W, H, t: Math.min(Math.max(t, 0), d), d, p: { renk: VARSAYILAN_RENK, ...p, renkVerildi: !!p.renk } });
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${ic}</svg>`;
+  let ic = s.ciz({ W, H, t: Math.min(Math.max(t, 0), d), d, p: { renk: VARSAYILAN_RENK, ...p, renkVerildi: !!p.renk } });
+  // parlama: grafiğin kendi renkleriyle yumuşak ışık halesi
+  if (p.parlama && !s.grup) {
+    const g = Math.min(W, H) * 0.012 * (Number(p.parlama) || 1);
+    ic = `<defs><filter id="parla" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur in="SourceGraphic" stdDeviation="${g}" result="b"/>` +
+      `<feComponentTransfer in="b" result="b2"><feFuncA type="linear" slope="1.6"/></feComponentTransfer><feMerge><feMergeNode in="b2"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#parla)">${ic}</g>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${ic}</svg>`;
 }

@@ -287,6 +287,33 @@ const ap = await cagir('arkaplan_ekle', { sablon: 'arkaplan-dalga', zaman: 3, su
 assert.ok(/^V\d/.test(ap.iz), JSON.stringify(ap));
 adim(`arka plan ${ap.iz} izinde`);
 
+// hız rampası
+{
+  const hr = await cagir('hiz_rampasi', { bas: 8, son: 10, egri: 'yavasla-hizlan', en_yavas: 40, parca: 6 });
+  assert.ok(hr.parca === 6 && Math.min(...hr.hizlar) < 60 && hr.yeniSure > hr.eskiSure, JSON.stringify(hr));
+  adim(`hız rampası: ${hr.hizlar.join('/')}%, ${hr.eskiSure} → ${hr.yeniSure} sn`);
+}
+
+// karusel + animasyon + takip (görüntülü klip gerekir)
+{
+  const V1 = s().v[0];
+  V1.ekle({ ad: 'sahne.mp4', bas: 500, son: 504, kaynakBas: 0, dosya: sahneVid });
+  const kr = await cagir('karusel', { zaman: 500, sure: 2, zamanlar: [500.5, 501.5, 502.5, 503.5], palet: 'yok' });
+  assert.ok(kr.kare === 4 && /^V\d/.test(kr.iz), JSON.stringify(kr));
+  const iz = Number(kr.iz.slice(1)) - 1;
+  const an = await cagir('anim', { zaman: 500.5, tur: 'buyu', yon: 'ikisi', iz });
+  assert.ok(an.anahtarKare >= 6, JSON.stringify(an));
+  const tk = await cagir('takip', { x: 0.5, y: 0.5, bas: 500, son: 502, iz });
+  assert.ok(tk.anahtarKare >= 20, JSON.stringify(tk));
+  V1.ogeler = V1.ogeler.filter((k) => k.start.seconds !== 500);
+  adim(`karusel ${kr.iz}, anim ${an.anahtarKare} anahtar, takip ${tk.anahtarKare} anahtar (güven %${tk.guven})`);
+}
+
+// gürültü azaltma
+const tz = await cagir('ses_karakteri', { bas: 2, son: 3, efekt: 'temiz' });
+assert.ok(tz.efekt === 'temiz');
+adim('gürültü azaltma ' + tz.iz);
+
 // format (en sonda: yeni sekans açar)
 const fm = await cagir('format_degistir', { format: '9:16' });
 assert.ok(fm.genislik === 1080 && fm.yukseklik === 1920 && s().W === 1080, JSON.stringify(fm));

@@ -51,6 +51,7 @@ export const SES_KARAKTERI = {
   telefon: { aciklama: 'Telefon hattı', filtre: 'highpass=f=350,lowpass=f=3200,acrusher=bits=12:mix=0.25,volume=1.6' },
   telsiz: { aciklama: 'Telsiz / walkie-talkie', filtre: 'highpass=f=500,lowpass=f=2600,acrusher=bits=8:mix=0.45,acompressor=threshold=0.1:ratio=8,volume=1.8' },
   'su-alti': { aciklama: 'Su altı, boğuk', filtre: 'lowpass=f=450,aecho=0.8:0.7:60:0.45,volume=1.4' },
+  temiz: { aciklama: 'Gürültü azalt, sesi netleştir', filtre: 'highpass=f=80,afftdn=nf=-25:nr=18,lowpass=f=12000,acompressor=threshold=0.12:ratio=3:attack=10:release=120,volume=1.3' },
   megafon: { aciklama: 'Megafon / hoparlör', filtre: 'highpass=f=600,lowpass=f=4000,acrusher=bits=10:mix=0.35,aecho=0.6:0.5:25:0.3,volume=1.6' },
 };
 export async function sesKarakteri(dosya, bas, son, efekt) {
@@ -147,4 +148,53 @@ export function wavSure(dosya) {
     i += 8 + boy + (boy % 2);
   }
   return 0;
+}
+
+// küçük kareler (data URI) — karusel için
+export async function kucukKare(dosya, t, gen = 480) {
+  const p = spawn(ffmpeg, ['-v', 'error', '-ss', String(Math.max(0, t)), '-i', dosya, '-frames:v', '1', '-vf', `scale=${gen}:-2`, '-f', 'image2', '-c:v', 'mjpeg', '-q:v', '4', '-'], { windowsHide: true });
+  const parca = [];
+  p.stdout.on('data', (d) => parca.push(d));
+  await new Promise((coz, red) => p.on('close', (k) => (k === 0 ? coz() : red(new Error('kare alınamadı')))));
+  const b = Buffer.concat(parca);
+  if (!b.length) throw new Error('kare alınamadı');
+  return 'data:image/jpeg;base64,' + b.toString('base64');
+}
+
+// takip: bir noktayı kareden kareye renkli blok eşleme ile izler (hız tahminiyle). x, y: 0-1. → [[t, x, y]] (sekans zamanı)
+export async function noktaTakip(dosya, kaynakBas, sure, bas, x, y, { fps = 12.5, gen = 320, oran = 16 / 9, yama = 8, ara = 14 } = {}) {
+  const yuk = Math.round(gen / oran / 2) * 2, boy = gen * yuk * 3;
+  const p = spawn(ffmpeg, ['-v', 'error', '-ss', String(Math.max(0, kaynakBas)), '-t', String(sure), '-i', dosya, '-vf', `fps=${fps},scale=${gen}:${yuk}`, '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'], { windowsHide: true });
+  const parca = [];
+  p.stdout.on('data', (d) => parca.push(d));
+  await new Promise((coz, red) => p.on('close', (k) => (k === 0 ? coz() : red(new Error('Görüntü okunamadı (takip).')))));
+  const tum = Buffer.concat(parca), n = Math.floor(tum.length / boy);
+  if (n < 2) throw new Error('Takip için yeterli görüntü yok.');
+  const kareAl = (i) => tum.subarray(i * boy, (i + 1) * boy);
+  const sinir = (v, m) => Math.max(yama, Math.min(m - 1 - yama, v));
+  let px = sinir(Math.round(x * (gen - 1)), gen), py = sinir(Math.round(y * (yuk - 1)), yuk), vx = 0, vy = 0;
+  const genis = 2 * yama + 1, uz = genis * genis * 3;
+  const sablon = (k, cx, cy) => { const a = new Float32Array(uz); let i = 0; for (let dy = -yama; dy <= yama; dy++) { const o = ((cy + dy) * gen + cx - yama) * 3; for (let j = 0; j < genis * 3; j++) a[i++] = k[o + j]; } return a; };
+  const ilk = sablon(kareAl(0), px, py), sab = Float32Array.from(ilk);
+  const sonuc = [[bas, px / (gen - 1), py / (yuk - 1)]];
+  let kayip = 0;
+  for (let f = 1; f < n; f++) {
+    const k = kareAl(f), tx = Math.round(px + vx), ty = Math.round(py + vy);
+    let en = Infinity, ex = px, ey = py;
+    for (let oy = -ara; oy <= ara; oy++) for (let ox = -ara; ox <= ara; ox++) {
+      const cx = tx + ox, cy = ty + oy;
+      if (cx < yama || cy < yama || cx >= gen - yama || cy >= yuk - yama) continue;
+      let t = (ox * ox + oy * oy) * 6; // tahminden uzaklaştıkça küçük ceza
+      let i = 0;
+      for (let dy = -yama; dy <= yama && t < en; dy++) { const o = ((cy + dy) * gen + cx - yama) * 3; for (let j = 0; j < genis * 3; j++) t += Math.abs(k[o + j] - sab[i++]); }
+      if (t < en) { en = t; ex = cx; ey = cy; }
+    }
+    if (en / uz > 35) kayip++;
+    vx = 0.6 * vx + 0.4 * (ex - px); vy = 0.6 * vy + 0.4 * (ey - py);
+    px = ex; py = ey;
+    const yeni = sablon(k, px, py);
+    for (let i = 0; i < uz; i++) sab[i] = 0.75 * sab[i] + 0.15 * yeni[i] + 0.1 * ilk[i];
+    sonuc.push([bas + f / fps, px / (gen - 1), py / (yuk - 1)]);
+  }
+  return { noktalar: sonuc.map((q) => q.map((v) => Math.round(v * 10000) / 10000)), guven: Math.round((1 - kayip / n) * 100) };
 }

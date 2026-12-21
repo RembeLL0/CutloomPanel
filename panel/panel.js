@@ -216,6 +216,7 @@
     hepsi('nav button', function (b) { b.classList.toggle('secili', b.getAttribute('data-sayfa') === ad); });
     hepsi('.sayfa', function (s) { s.classList.toggle('acik', s.id === 'sayfa-' + ad); });
     if (ad === 'asistan') setTimeout(miniCiz, 0);
+    if (ad === 'ana') setTimeout(rampaCiz, 0);
     if (ad === 'renk' || ad === 'metin' || ad === 'sarsinti' || ad === 'yayin') durumOku().then(kareYukle);
   }
 
@@ -389,20 +390,25 @@
     var S = window.CutloomSablon.SABLONLAR, adlar = Object.keys(S).filter(function (a) { return !S[a].gizli && !S[a].grup; });
     $('metin-sayi').textContent = adlar.length;
     var sek = $('metin-sekme'); sek.innerHTML = '';
-    [['basliklar', 'Başlıklar'], ['grafikler', 'Grafikler'], ['altyazi', 'Altyazı']].forEach(function (k) {
+    [['basliklar', 'Başlıklar'], ['grafikler', 'Grafikler'], ['anim', 'Anim'], ['takip', 'Takip'], ['altyazi', 'Altyazı']].forEach(function (k) {
       var b = el('button', k[0] === metinSekme ? 'secili' : '', k[1]);
       b.onclick = function () { metinSekme = k[0]; depo.setItem('cutloom-metin', k[0]); metinKur(); };
       sek.appendChild(b);
     });
-    $('metin-grafik').hidden = metinSekme === 'altyazi';
+    var tekil = { altyazi: 1, anim: 1, takip: 1 };
+    $('metin-grafik').hidden = !!tekil[metinSekme];
     $('metin-altyazi').hidden = metinSekme !== 'altyazi';
+    $('metin-anim').hidden = metinSekme !== 'anim';
+    $('metin-takip').hidden = metinSekme !== 'takip';
     if (metinSekme === 'altyazi') { altyaziKur(); return; }
+    if (metinSekme === 'anim') { animKur(); return; }
+    if (metinSekme === 'takip') { takipKur(); return; }
     var kutu = $('metin-kartlar'); kutu.innerHTML = '';
     adlar.filter(function (a) { return (BASLIKLAR.indexOf(a) >= 0) === (metinSekme === 'basliklar'); }).forEach(function (a) { kutu.appendChild(metinKarti(a, S[a])); });
   }
   function metinDegerleri(ad) {
     var o = ORNEK[ad] || [], m = $('m-metin').value.trim(), m2 = $('m-metin2').value.trim();
-    return { metin: m || o[0], metin2: m ? m2 : (m2 || o[1]), renk: $('m-renk').value, sure: Number($('m-sure').value) };
+    return { metin: m || o[0], metin2: m ? m2 : (m2 || o[1]), renk: $('m-renk').value, sure: Number($('m-sure').value), parlama: $('m-parlama').checked ? 1 : 0 };
   }
   function metinKarti(ad, s) {
     var kart = el('div', 'kart'), ekran = el('div', 'ekran');
@@ -424,6 +430,7 @@
       if (zorunlu && !m) { $('m-metin').focus(); bildirim('Önce yazıyı yaz (' + s.alanlar.metin + ').', 'hata'); return; }
       kafadaYap('grafik_ekle', function (t) {
         var a = { sablon: ad, zaman: t, renk: $('m-renk').value, sure: Number($('m-sure').value) };
+        if ($('m-parlama').checked) a.parlama = 1;
         if (m) a.metin = m;
         if (m2) a.metin2 = m2;
         return a;
@@ -534,7 +541,14 @@
         function (r) { return r.araliklar.length + ' sessizlik silindi'; });
     },
     dolgu: function () { yap('dolgulari_sil', {}, 'Konuşma yazıya dökülüyor', null, function (r) { return r.dolgu ? r.dolgu + ' dolgu sesi silindi' : 'Dolgu sesi bulunamadı'; }); },
-    zoom: function () { kafadaYap('zoom', function (t) { return { bas: t, son: t + Number($('zoom-sure').value), olcek: Number($('zoom-olcek').value), tur: $('zoom-tur').value }; }, 'Zoom ekleniyor'); },
+    zoom: function () { kafadaYap('zoom', function (t) { return { bas: t, son: t + Number($('zoom-sure').value), olcek: Number($('zoom-olcek').value), tur: $('zoom-tur').value, egri: $('zoom-egri').value }; }, 'Zoom ekleniyor'); },
+    rampa: function () { kafadaYap('hiz_rampasi', function (t) { return { bas: t, son: t + Number($('h-sure').value), egri: $('h-rampa').value, en_yavas: Math.min(95, Number($('h-hiz').value) < 100 ? Number($('h-hiz').value) : 30), en_hizli: Number($('h-hiz').value) > 100 ? Number($('h-hiz').value) : 250 }; }, 'Hız rampası', null, function (r) { return r.parca + ' parça (' + r.hizlar.join('/') + '%), ' + sn(r.eskiSure) + ' → ' + sn(r.yeniSure); }); },
+    skTemiz: function () { karakter('temiz', 'Temiz'); },
+    karusel: function () { kafadaYap('karusel', function (t) { return { zaman: t, adet: Number($('kr-adet').value), sure: Number($('ap-sure').value), palet: $('kr-seffaf').checked ? 'yok' : PALET_SECILI }; }, 'Karusel hazırlanıyor', null, function (r) { return r.kare + ' kareli karusel ' + r.iz + ' izinde'; }); },
+    takip: function () {
+      if (!takipNokta) { bildirim('Önce karede takip edilecek noktaya tıkla.', 'hata'); return; }
+      kafadaYap('takip', function (t) { return { x: takipNokta[0], y: takipNokta[1], bas: t, son: t + Number($('tk-sure').value), iz: Number($('tk-iz').value) }; }, 'Takip ediliyor', null, function (r) { return r.anahtarKare + ' anahtar kare, güven %' + r.guven; });
+    },
     kes: function () { kafadaYap('kes', function (t) { return { zamanlar: [t] }; }, 'Kesiliyor', null, function () { return 'Kesildi'; }); },
     isaret: function () { kafadaYap('isaret_ekle', function (t) { return { isaretler: [{ zaman: t, ad: 'Cutloom' }] }; }, 'İşaret konuyor', null, function () { return 'İşaret kondu'; }); },
     yedekAl: function () { yap('yedek_al', { not: 'elle' }, 'Yedek alınıyor', null, function (r) { return 'Yedek: ' + r.yedek; }); },
@@ -581,6 +595,67 @@
   function karakter(ef, ad) { kafadaYap('ses_karakteri', function (t) { return { bas: t, son: t + Number($('sk-sure').value), efekt: ef }; }, ad + ' sesi yapılıyor', null, function () { return ad + ' sesi eklendi'; }); }
   function kilavuz(p) { kafadaYap('guvenli_alan', function () { return { platform: p, zaman: 0 }; }, 'Kılavuz çiziliyor', null, function (r) { return 'Kılavuz ' + r.iz + ' izinde'; }); }
   function formatYap(f) { yap('format_degistir', { format: f }, f + ' sekansı hazırlanıyor', null, function (r) { return 'Açıldı: ' + r.sekans; }); }
+
+  // ---------- ANİM ----------
+  var animler = null;
+  var ANIM_AD = { 'sola-kay': 'Sağdan kay', 'saga-kay': 'Soldan kay', yuksel: 'Yüksel', dus: 'Düş', buyu: 'Büyü', zipla: 'Zıpla', don: 'Dön', yaklas: 'Yaklaş', sallan: 'Sallan', belir: 'Belir' };
+  function animKur() {
+    var kutu = $('anim-kartlar');
+    if (!animler) { fetch(HUB + '/animler.json').then(function (r) { return r.json(); }).then(function (a) { animler = a; animKur(); }).catch(function () {}); return; }
+    kutu.innerHTML = '';
+    Object.keys(animler).forEach(function (ad) {
+      var tarif = animler[ad], kart = el('div', 'kart'), ekran = el('div', 'ekran'), arka = el('div', 'cerceve a foto-hedef', ''), yazi = el('div');
+      fotoKoy(arka); ekranKur(ekran); ekran.appendChild(arka); ekran.appendChild(yazi);
+      kart.appendChild(el('b', '', ANIM_AD[ad] || ad)); kart.appendChild(ekran); kart.appendChild(el('small', '', tarif.not));
+      var svgYaz = function () { try { yazi.innerHTML = window.CutloomSablon.svgCiz('baslik', { metin: $('m-metin').value.trim() || 'Cutloom', renk: $('m-renk').value, sure: 3 }, 1.2, W(), H()); } catch (e) {} };
+      svgYaz();
+      karta(kart, function (t) {
+        var d = Number($('an-sure').value), yon = $('an-yon').value, eg = $('an-egri').value, egr = tarif.e.map(function (e) { return [e[0], eg || e[1], e[2]]; });
+        if (t < 0) { pozUygula(yazi, poz([], 0, 1, 1), 100, true); return; }
+        var dong = d * 2 + 0.6, x = t % dong, u;
+        if (yon === 'cikis') u = x < 0.3 ? 1 : 1 - Math.min(1, (x - 0.3) / d);
+        else if (yon === 'ikisi') u = x < d ? x / d : (x < d + 0.3 ? 1 : 1 - Math.min(1, (x - d - 0.3) / d));
+        else u = Math.min(1, x / d);
+        pozUygula(yazi, poz(egr, u, 1, 1), 100, true);
+      });
+      kart.onclick = function () {
+        kafadaYap('anim', function (t) { var a = { zaman: t, tur: ad, yon: $('an-yon').value, sure: Number($('an-sure').value), iz: Number($('an-iz').value) }; if ($('an-egri').value) a.egri = $('an-egri').value; return a; },
+          (ANIM_AD[ad] || ad) + ' uygulanıyor', kart, function (r) { return (ANIM_AD[ad] || ad) + ': ' + r.iz + ', ' + r.anahtarKare + ' anahtar kare'; });
+      };
+      kutu.appendChild(kart);
+    });
+  }
+
+  // ---------- TAKİP ----------
+  var takipNokta = null;
+  function takipKur() {
+    var kutu = $('takip-kare');
+    if (!kutu.firstChild) {
+      var a = el('div', 'cerceve a foto-hedef', ''), isaret = el('div', 'takip-isaret');
+      fotoKoy(a); kutu.appendChild(a); kutu.appendChild(isaret);
+      kutu.onclick = function (e) {
+        var r = kutu.getBoundingClientRect();
+        takipNokta = [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))];
+        isaret.style.left = (takipNokta[0] * 100) + '%'; isaret.style.top = (takipNokta[1] * 100) + '%'; isaret.style.display = 'block';
+      };
+    }
+    ekranKur(kutu);
+    durumOku().then(kareYukle);
+  }
+
+  // ---------- HIZ RAMPASI çizimi ----------
+  function rampaCiz() {
+    var c = $('rampa-ciz'); if (!c) return;
+    var w = c.width = c.clientWidth || 300, h = c.height, x = c.getContext('2d'), eg = $('h-rampa').value, hz = Number($('h-hiz').value);
+    var a = hz < 100 ? hz / 100 : 0.3, b = hz > 100 ? hz / 100 : 2.5, maks = Math.max(1, b);
+    var f = { 'yavasla-hizlan': function (u) { return 1 - (1 - a) * Math.sin(Math.PI * u); }, 'hizli-yavas-hizli': function (u) { return a + (b - a) * (1 - Math.sin(Math.PI * u)); }, 'yavasla': function (u) { return 1 - (1 - a) * u * u * (3 - 2 * u); }, 'hizlan': function (u) { return 1 + (b - 1) * u * u * (3 - 2 * u); } }[eg];
+    x.clearRect(0, 0, w, h);
+    x.strokeStyle = '#2a2a2f'; x.beginPath(); x.moveTo(0, h - 4 - (h - 8) / maks); x.lineTo(w, h - 4 - (h - 8) / maks); x.stroke();
+    x.strokeStyle = getComputedStyle(document.body).getPropertyValue('--vurgu') || '#f5a524'; x.lineWidth = 2; x.beginPath();
+    for (var i = 0; i <= 60; i++) { var u = i / 60, y = h - 4 - (h - 8) * f(u) / maks; if (i) x.lineTo(u * w, y); else x.moveTo(u * w, y); }
+    x.stroke();
+    x.fillStyle = '#8b8b93'; x.font = '10px Segoe UI'; x.fillText('%100', 2, h - 6 - (h - 8) / maks);
+  }
 
   // ---------- ARKA PLAN ----------
   var PALET_SECILI = depo.getItem('cutloom-palet') || 'gece';
@@ -829,6 +904,7 @@
 
   // ---------- başlat ----------
   menuKur(); ciktilar(); dugmeler(); ayarlarKur(); sarsintiKur();
+  ['h-rampa', 'h-hiz'].forEach(function (id) { $(id).addEventListener('input', rampaCiz); $(id).addEventListener('change', rampaCiz); });
   ['g-guc', 'g-sure', 'g-yon', 'g-renk', 'g-bulanik'].forEach(function (id) { $(id).addEventListener('input', function () { hepsi('#gecis-kartlar .kart', function (k) { k.ciz(-1); }); }); });
   ['m-metin', 'm-metin2', 'm-renk', 'm-sure'].forEach(function (id) { $(id).addEventListener('input', function () { hepsi('#metin-kartlar .kart', function (k) { k.ciz(-1); }); }); });
   $('alt').onclick = function () { $('kayit').hidden = !$('kayit').hidden; };

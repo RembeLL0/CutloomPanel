@@ -25,14 +25,15 @@ function sablonBetigi() {
 }
 
 // kamera geçişi tarifleri komut dosyasından (önizleme aynı eğrileri çizer)
-let gecisOnbellek = null;
-function gecisTarifleri() {
-  if (gecisOnbellek) return gecisOnbellek;
+const tabloOnbellek = {};
+function jsxTablosu(ad) {
+  if (tabloOnbellek[ad]) return tabloOnbellek[ad];
   const k = fs.readFileSync(path.join(KOK, 'panel/jsx/cutloom.jsx'), 'utf8');
-  const b = k.indexOf('var GECIS = {'), s = k.indexOf('\n};', b);
-  const g = vm.runInNewContext('(' + k.slice(b + 'var GECIS = '.length, s + 2) + ')');
-  return (gecisOnbellek = JSON.parse(JSON.stringify(g)));
+  const b = k.indexOf(`var ${ad} = {`), s = k.indexOf('\n};', b);
+  const g = vm.runInNewContext('(' + k.slice(b + `var ${ad} = `.length, s + 2) + ')');
+  return (tabloOnbellek[ad] = JSON.parse(JSON.stringify(g)));
 }
+const gecisTarifleri = () => jsxTablosu('GECIS');
 
 export function claudeBul() {
   const aday = [process.env.CUTLOOM_CLAUDE, ayarOku().claude].filter(Boolean);
@@ -56,6 +57,7 @@ export function merkezKur({ kayit = () => {}, port = PORT } = {}) {
       if (u.pathname === '/sablonlar.js') return gonder('text/javascript; charset=utf-8', sablonBetigi()), true;
       if (u.pathname === '/katalog.json') return gonder('application/json', JSON.stringify({ renkler: filtreListesi(), sfx: sfxListesi() })), true;
       if (u.pathname === '/gecisler.json') return gonder('application/json', JSON.stringify(gecisTarifleri())), true;
+      if (u.pathname === '/animler.json') return gonder('application/json', JSON.stringify(jsxTablosu('ANIM'))), true;
       const sfx = u.pathname.match(/^\/sfx\/([a-z-]+)\.wav$/);
       if (sfx) return gonder('audio/wav', fs.readFileSync(sfxUret(sfx[1]).dosya)), true;
       if (u.pathname === '/kare.jpg') {
