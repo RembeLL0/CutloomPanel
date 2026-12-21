@@ -147,7 +147,7 @@ adim('bilinmeyen geçişte anlaşılır hata');
 const liste = await cagir('gecis_listesi');
 assert.ok(liste.ozel.length >= 16, 'geçiş sayısı ' + liste.ozel.length);
 {
-  const Q = sahteOrtam({ dosya: ornek, sure: 40, fps: 30 });
+  const Q = sahteOrtam({ dosya: ornek, sure: 90, fps: 30 });
   let t = 2;
   for (const g of liste.ozel) {
     for (const bul of ['hareket', 'gauss']) {
@@ -175,6 +175,57 @@ const bilgi = spawnSync(ffmpeg, ['-i', gk.dosya], { encoding: 'utf8' }).stderr;
 assert.ok(/prores.*4444/i.test(bilgi) && /yuva444p/.test(bilgi), 'grafik alfa kanallı ProRes 4444 değil');
 adim(`${grafikler.length} grafik şablonu; alt bant V2'de, çakışan vurgu V3'te (alfa kanallı ProRes 4444)`);
 
+// katman geçişi + otomatik ses
+const kg = await cagir('gecis', { zaman: 6, tur: 'isik-sizintisi', sure: 0.4, ses: 'otomatik', renk: '#ff8800' });
+assert.ok(kg.katman && /^V\d$/.test(kg.iz) && Math.abs(kg.bas - 5.6) < 0.05, JSON.stringify(kg));
+assert.ok(kg.ses && /^A\d$/.test(kg.ses.iz) && kg.ses.iz !== 'A1', 'geçiş sesi A2+ değil');
+const gl = await cagir('gecis_listesi');
+assert.ok(gl.katman.length >= 9 && gl.ozel.length >= 29);
+adim(`katman geçişi (ışık sızıntısı) ${kg.iz}'de, whoosh ${kg.ses.iz}'de; ${gl.ozel.length} kamera + ${gl.katman.length} katman geçişi`);
+
+// SFX, sarsıntı
+const sfx = await cagir('sfx_listesi');
+const se = await cagir('ses_efekti_ekle', { ad: 'impact', zaman: 3 });
+assert.ok(sfx.length >= 10 && se.iz !== 'A1');
+const sr = await cagir('sarsinti', { zaman: 2.5, sure: 0.4, ses: true });
+assert.ok(sr.anahtarKare > 5 && sr.ses);
+adim(`${sfx.length} ses efekti; impact ${se.iz}'de; sarsıntı ${sr.anahtarKare} anahtar kare + ses`);
+
+// müzik: A2'ye uzun bir müzik koy, konuşmada kıs, sesi eşitle, vuruşları işaretle
+const muzik = path.join(os.tmpdir(), 'cutloom-muzik.wav');
+assert.equal(spawnSync(ffmpeg, ['-y', '-v', 'error', '-f', 'lavfi', '-i', "aevalsrc='0.6*sin(2*PI*80*t)*exp(-12*mod(t,0.5))+0.15*sin(2*PI*440*t)':s=48000:d=12", '-ac', '2', muzik]).status, 0);
+const A2 = s().a[1]; A2.ogeler = [];
+A2.ekle({ ad: 'muzik.wav', bas: 10, son: 22, kaynakBas: 0, dosya: muzik }); // konuşma ~17. sn'de biter
+const mk = await cagir('muzik_kis', { muzik_iz: 'A2' });
+const seviye = [...A2.ogeler[0].bilesen[0].properties[0].anahtarlar.values()];
+assert.ok(mk.anahtar >= 2 && seviye.some((v) => v < 0.03) && seviye.some((v) => v > 0.08), JSON.stringify(seviye.slice(0, 6)));
+const es = await cagir('ses_esitle', { iz: 'A1' });
+assert.ok(Number.isFinite(es.olculen_lufs) && Math.abs(es.olculen_lufs + es.uygulanan_db + 14) < 0.2);
+const rt = await cagir('ritim_isaretle', { iz: 'A2', en_az: 0.3 });
+assert.ok(rt.vurus >= 18 && rt.vurus <= 30, 'vuruş ' + rt.vurus);
+const aralar = rt.zamanlar.slice(1).map((t, i) => t - rt.zamanlar[i]);
+assert.ok(aralar.every((x) => Math.abs(x - 0.5) < 0.06), 'vuruş aralıkları: ' + aralar.join(','));
+const faz = (t) => { const x = ((t - 10) % 0.5 + 0.5) % 0.5; return Math.min(x, 0.5 - x); };
+assert.ok(rt.zamanlar.every((t) => faz(t) < 0.05), 'vuruşlar müzikle aynı fazda değil: ' + rt.zamanlar.slice(0, 4));
+adim(`müzik konuşmada kısıldı (${mk.konusmaAraliklari} aralık), ses ${es.olculen_lufs} → -14 LUFS, ${rt.vurus} vuruş işaretlendi (0.5 sn arayla)`);
+
+// sahne algılama: iki farklı renkli çekimden video
+const sahneVid = path.join(os.tmpdir(), 'cutloom-sahne.mp4');
+assert.equal(spawnSync(ffmpeg, ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=320x240:d=2,format=yuv420p', '-f', 'lavfi', '-i', 'color=c=blue:s=320x240:d=2,format=yuv420p', '-filter_complex', '[0][1]concat=n=2:v=1', sahneVid]).status, 0);
+{
+  const V = s().v[s().v.length - 1];
+  V.ekle({ ad: 'sahne.mp4', bas: 20, son: 24, kaynakBas: 0, dosya: sahneVid });
+  const sb = await cagir('sahne_bul', { iz: 'V' + s().v.length });
+  assert.ok(sb.sahne === 1 && Math.abs(sb.zamanlar[0] - 22) < 0.1, JSON.stringify(sb));
+  V.ogeler = V.ogeler.filter((k) => k.name !== 'sahne.mp4');
+}
+adim('sahne değişimi bulundu (22. sn)');
+
+// viral altyazı (karaoke)
+const ka = await cagir('altyazi_ekle', { stil: 'karaoke', en_cok_kelime: 4 });
+assert.ok(ka.satir >= 3 && ka.izler.length >= 1);
+adim(`karaoke altyazı: ${ka.satir} satır animasyonlu grafik olarak ${ka.izler.join(', ')}'de`);
+
 // renk filtresi: Lumetri + .cube
 const filtreler = await cagir('renk_listesi');
 const rk = await cagir('renk_uygula', { filtre: 'sinematik', bas: 0, son: 5 });
@@ -186,8 +237,9 @@ assert.ok(cube.includes('LUT_3D_SIZE 33') && cube.length === 4 + 33 ** 3);
 adim(`${filtreler.length} renk filtresi; sinematik ${rk.klipSayisi} klibe Lumetri ile yazıldı, .cube üretildi`);
 
 // işaret, altyazı, stil
+const onceIsaret = s().isaretListe.length;
 await cagir('isaret_ekle', { isaretler: [{ zaman: 2, ad: 'Kesit başı', renk: 1 }, { zaman: 9, ad: 'Kesit sonu' }] });
-assert.equal(s().isaretListe.length, 2);
+assert.equal(s().isaretListe.length, onceIsaret + 2);
 const alt = await cagir('altyazi_ekle', { en_cok_kelime: 3 });
 assert.ok(alt.satir > 2 && s().altyazilar.length === 1);
 adim(`işaretler ve ${alt.satir} satırlık altyazı izi`);

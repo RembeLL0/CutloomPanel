@@ -294,6 +294,19 @@ var GECIS = {
   'elastik':     { not: 'Lastik gibi esneyerek oturur', B: [['olcek', 'y', [[0, 140], [0.5, 94], [0.75, 103], [1, 100]]]] },
   'glitch':      { not: 'Dijital titreme', A: [['olcek', 's', [[0.5, 100], [0.6, 104]]], ['konum', 's', [[0.5, [0, 0]], [0.65, [0.04, 0]], [0.8, [-0.05, 0.01]], [0.92, [0.03, -0.01]]]]], B: [['olcek', 's', [[0, 104], [0.5, 100]]], ['konum', 's', [[0, [-0.04, 0.01]], [0.15, [0.05, 0]], [0.3, [-0.02, -0.01]], [0.5, [0, 0]]]]] },
   'karart':      { not: 'Siyaha kararıp açılır', A: [['opak', 'y', [[0, 100], [1, 0]]]], B: [['opak', 'y', [[0, 0], [1, 100]]]] },
+  'kayma-capraz': { not: 'Çapraz (köşeden köşeye) kayma', yon: true, A: [['konum', 'y', [[0, [0, 0]], [1, [1, 1]]]], ['bulanik', 'y', [[0.4, 0], [1, 40]]]], B: [['konum', 'y', [[0, [-1, -1]], [1, [0, 0]]]], ['bulanik', 'y', [[0, 40], [0.6, 0]]]] },
+  'whip-zoom':   { not: 'Yaklaşırken yana savrulur', yon: true, A: [['olcek', 'y', [[0, 100], [1, 170]]], ['konum', 'y', [[0.3, [0, 0]], [1, [0.8, 0]]]], ['bulanik', 'y', [[0.3, 0], [1, 60]]]], B: [['olcek', 'y', [[0, 170], [1, 100]]], ['konum', 'y', [[0, [-0.8, 0]], [0.7, [0, 0]]]], ['bulanik', 'y', [[0, 60], [0.7, 0]]]] },
+  'dusme':       { not: 'Gelen klip yukarıdan düşüp sekerek oturur', B: [['konum', 'd', [[0, [0, -1]], [0.55, [0, 0]], [0.72, [0, -0.06]], [0.86, [0, 0]], [0.94, [0, -0.015]], [1, [0, 0]]]]] },
+  'yukselme':    { not: 'Gelen klip alttan yükselir', A: [['olcek', 'y', [[0, 100], [1, 92]]], ['opak', 'y', [[0.5, 100], [1, 40]]]], B: [['konum', 'y', [[0, [0, 1]], [1, [0, 0]]]]] },
+  'sallanma':    { not: 'Gelen klip sarkaç gibi sallanıp durulur', B: [['aci', 'y', [[0, 14], [0.25, -9], [0.5, 5], [0.75, -2], [1, 0]]], ['olcek', 'y', [[0, 118], [1, 100]]]] },
+  'firlat':      { not: 'Giden klip dönerek yukarı fırlar, yenisi yaklaşarak gelir', yon: true, A: [['konum', 'y', [[0, [0, 0]], [1, [0.2, -1.2]]]], ['aci', 'y', [[0, 0], [1, 35]]], ['bulanik', 'y', [[0.4, 0], [1, 40]]]], B: [['olcek', 'y', [[0, 140], [1, 100]]], ['bulanik', 'y', [[0, 30], [0.6, 0]]]] },
+  'nabiz':       { not: 'Gelen klip kalp atışı gibi iki kez atar', B: [['olcek', 'y', [[0, 112], [0.25, 100], [0.45, 107], [0.7, 100], [1, 100]]]] },
+  'titreme':     { not: 'Kesimin iki yanında hızlı titreme', A: [['konum', 's', [[0.5, [0, 0]], [0.6, [0.02, -0.01]], [0.7, [-0.02, 0.015]], [0.8, [0.015, 0.01]], [0.9, [-0.01, -0.015]]]]], B: [['konum', 's', [[0, [0.02, 0.01]], [0.1, [-0.015, -0.01]], [0.2, [0.01, 0.015]], [0.3, [-0.01, 0]], [0.4, [0, 0]]]]] },
+  'flas-zoom':   { not: 'Kamera flaşı gibi yanıp söner, hafif içeri dalar', A: [['opak', 's', [[0.6, 100], [0.75, 35], [0.85, 100], [0.95, 20]]], ['olcek', 'y', [[0, 100], [1, 112]]]], B: [['opak', 's', [[0, 30], [0.12, 100], [0.22, 55], [0.32, 100]]], ['olcek', 'y', [[0, 112], [1, 100]]]] },
+  'dondur-kucult': { not: 'Giden klip dönerek küçülür, yenisi dönerek büyür', yon: true, A: [['olcek', 'y', [[0, 100], [1, 0]]], ['aci', 'y', [[0, 0], [1, 270]]]], B: [['olcek', 'y', [[0, 0], [1, 100]]], ['aci', 'y', [[0, -270], [1, 0]]]] },
+  'zoom-bulanik': { not: 'Hızla uzaklaşıp bulanıklaşır, yenisi netleşerek gelir', A: [['olcek', 'y', [[0, 100], [1, 60]]], ['bulanik', 'y', [[0, 0], [1, 90]]], ['opak', 'd', [[0.6, 100], [1, 0]]]], B: [['olcek', 'y', [[0, 150], [1, 100]]], ['bulanik', 'y', [[0, 90], [1, 0]]]] },
+  'egim':        { not: 'Kamera yana eğilerek geçer', yon: true, A: [['aci', 'y', [[0, 0], [1, 12]]], ['olcek', 'y', [[0, 100], [1, 125]]], ['bulanik', 'y', [[0.5, 0], [1, 30]]]], B: [['aci', 'y', [[0, -12], [1, 0]]], ['olcek', 'y', [[0, 125], [1, 100]]], ['bulanik', 'y', [[0, 30], [0.5, 0]]]] },
+  'geri-tep':    { not: 'Gelen klip içe çöküp geri teper', B: [['olcek', 'y', [[0, 85], [0.4, 108], [0.7, 97], [1, 100]]]] },
   'bulanik':     { not: 'Bulanıklaşarak geçer', A: [['bulanik', 'y', [[0, 0], [1, 80]]], ['olcek', 'y', [[0, 100], [1, 108]]]], B: [['bulanik', 'y', [[0, 80], [1, 0]]], ['olcek', 'y', [[0, 108], [1, 100]]]] }
 };
 GECIS['zoom-ici'] = GECIS['zoom'];
@@ -551,6 +564,86 @@ K.renk = function (a) {
   }
   var b = []; for (var kk in bulunamayan) if (bulunamayan.hasOwnProperty(kk)) b.push(kk);
   return { klipSayisi: n, yazilan: yazilan, bulunamayan: b };
+};
+
+function bosSesIzi(s, ilk, x, son) {
+  var y = kare(s) / 2;
+  for (var izNo = ilk; izNo < s.audioTracks.numTracks; izNo++) {
+    var iz = s.audioTracks[izNo], dolu = false, ks = klipler(iz);
+    if (kilitli(iz)) continue;
+    for (var j = 0; j < ks.length; j++) if (sn(ks[j].end) - y > x && sn(ks[j].start) + y < son) dolu = true;
+    if (!dolu) return izNo;
+  }
+  return -1;
+}
+
+// ses efekti / müzik dosyasını A2 ve üstündeki ilk boş ize koyar
+K.sesEkle = function (a) {
+  var s = sekans(), x = Math.max(0, oturt(s, a.zaman || 0)), son = x + (a.sure || 0), oge = iceAl(a.dosya), ilk = a.iz === undefined ? 1 : a.iz;
+  var izNo = bosSesIzi(s, ilk, x, son);
+  if (izNo < 0) {
+    try { app.enableQE(); qeSekans().addTracks(0, 0, 1); } catch (e) {}
+    izNo = bosSesIzi(s, ilk, x, son);
+  }
+  if (izNo < 0) throw new Error('Ses için boş ses izi yok (A' + (ilk + 1) + ' ve üstü dolu). Bir ses izi ekleyip yeniden dene.');
+  s.audioTracks[izNo].overwriteClip(oge, zamanYap(x));
+  return { iz: 'A' + (izNo + 1), bas: x, son: son, dosya: oge.name };
+};
+
+// Premiere'de Ses Düzeyi (Level) değeri dB değil: 0 dB = 10^(-15/20)
+function dbDeger(db) { return Math.pow(10, (db - 15) / 20); }
+
+// bir ses izindeki kliplerin düzeyine anahtar kare yazar. a.noktalar: [[saniye, dB], ...] (sekans zamanı)
+// a.sabit: anahtar kare yerine tek düzey (dB), klip başına a.klipDb: [{bas, db}]
+K.sesDuzeyi = function (a) {
+  var s = sekans(), iz = s.audioTracks[a.iz || 0];
+  if (!iz) throw new Error('Ses izi yok: A' + ((a.iz || 0) + 1));
+  var ks = klipler(iz), n = 0, y = kare(s) / 2;
+  for (var i = 0; i < ks.length; i++) {
+    var v = bilesen(ks[i], 'AE.ADBE Volume');
+    if (!v) continue;
+    var p = v.properties[0], kb = sn(ks[i].start), ke = sn(ks[i].end);
+    if (a.klipDb) {
+      for (var j = 0; j < a.klipDb.length; j++) if (Math.abs(a.klipDb[j].bas - kb) < y) {
+        if (p.isTimeVarying()) p.setTimeVarying(false);
+        p.setValue(dbDeger(a.klipDb[j].db), true); n++;
+      }
+      continue;
+    }
+    var icinde = [];
+    for (var k = 0; k < a.noktalar.length; k++) if (a.noktalar[k][0] >= kb - y && a.noktalar[k][0] <= ke + y) icinde.push(a.noktalar[k]);
+    if (!icinde.length) continue;
+    if (!p.isTimeVarying()) p.setTimeVarying(true);
+    for (k = 0; k < icinde.length; k++) {
+      var t = kz(ks[i], Math.min(ke, Math.max(kb, icinde[k][0])));
+      p.addKey(t); p.setValueAtKey(t, dbDeger(icinde[k][1]), true); n++;
+    }
+  }
+  return { anahtar: n };
+};
+
+// istenen anda vuruşlu kamera sarsıntısı (kesmeden, o andaki klibe anahtar kare)
+K.sarsinti = function (a) {
+  var s = sekans(), x = oturt(s, a.zaman || 0), d = a.sure || 0.4, izNo = a.iz || 0;
+  var L = araliktakiler(s, x, x + d, izNo);
+  if (!L.length) throw new Error(x + '. saniyede klip yok.');
+  var n = 0;
+  for (var i = 0; i < L.length; i++) {
+    var b = Math.max(x, sn(L[i].start)), e = Math.min(x + d, sn(L[i].end) - kare(s));
+    var u0 = (b - x) / d, u1 = (e - x) / d;
+    if (e <= b) continue;
+    // parçaya düşen kısmı tarifin o aralığıyla uygula
+    var eg = [['konum', 'y', [[0, [0.035, -0.025]], [0.12, [-0.03, 0.02]], [0.25, [0.025, 0.02]], [0.4, [-0.018, -0.012]], [0.6, [0.008, 0.006]], [1, [0, 0]]]],
+      ['aci', 'y', [[0, 2.2], [0.15, -1.8], [0.35, 1], [0.6, -0.4], [1, 0]]], ['olcek', 'y', [[0, 108], [1, 100]]]];
+    var kes = [];
+    for (var j = 0; j < eg.length; j++) {
+      var pts = [];
+      for (var q = 0; q < eg[j][2].length; q++) { var uu = eg[j][2][q][0]; if (uu >= u0 - 1e-6 && uu <= u1 + 1e-6) pts.push([(uu - u0) / Math.max(1e-6, u1 - u0), eg[j][2][q][1]]); }
+      if (pts.length) kes.push([eg[j][0], eg[j][1], pts]);
+    }
+    n += egriUygula(s, L[i], kes, b, e, 1, a.guc || 1, izNo, 'yok').anahtar;
+  }
+  return { zaman: x, sure: d, anahtarKare: n };
 };
 
 function cutloomCalistir(json) {

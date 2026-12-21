@@ -81,8 +81,9 @@ export function satirlaraBol(kelimeler, { enCokKelime = 5, enCokSure = 2.5 } = {
       cur = { bas: w.bas, son: w.son, k: [] };
     }
     cur.k.push(w.k);
+    (cur.w ||= []).push(w);
     cur.son = w.son;
   }
   if (cur) l.push(cur);
-  return l.map((s) => ({ bas: s.bas, son: s.son, metin: s.k.join(' ') }));
+  return l.map((s) => ({ bas: s.bas, son: s.son, metin: s.k.join(' '), kelimeler: s.w || [] }));
 }

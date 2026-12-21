@@ -15,8 +15,46 @@ function gc(t, d, gir = 0.35, cikis = 0.3) {
 }
 // yazı genişliği tahmini (kalın Segoe UI için)
 const gen = (metin, boy) => String(metin || '').length * boy * 0.56;
+// kalın Segoe UI için harf harf genişlik tahmini
+const DAR = 'iılIİjtfr.,:;!\'|', GENIS = 'mwMWĞÖÜ@%';
+const olc = (metin, boy) => { let w = 0; for (const c of String(metin || '')) w += DAR.includes(c) ? 0.3 : GENIS.includes(c) ? 0.86 : c === ' ' ? 0.28 : c === c.toLocaleUpperCase('tr') && c !== c.toLocaleLowerCase('tr') ? 0.68 : 0.56; return w * boy; };
 
 export const SABLONLAR = {
+  altyazi: {
+    gizli: true,
+    aciklama: 'Viral altyazı satırı (karaoke / yığın); altyazi_ekle kullanır',
+    alanlar: {},
+    sure: 2,
+    ciz({ W, H, t, d, p }) {
+      const k = Math.min(W, H), yigin = p.stil === 'yigin';
+      const ws = (p.kelimeler || []).map((w) => ({ ...w, k: yigin ? String(w.k).toLocaleUpperCase('tr') : w.k }));
+      // satır bölme ve küçültme için cömert genişlik tahmini; yerleşimi SVG kendisi yapar
+      const tahmin = (m, b) => String(m).length * b * (yigin ? 0.7 : 0.58);
+      const sinirW = W * 0.88, gw = (l, b) => tahmin(l.map((w) => w.k).join(' '), b);
+      let boy = k * (yigin ? 0.09 : 0.08), satirlar = [ws];
+      if (ws.length > 1 && gw(ws, boy) > sinirW) {
+        // iki satıra en dengeli bölünüş
+        let en = 1, enW = Infinity;
+        for (let i = 1; i < ws.length; i++) { const m = Math.max(gw(ws.slice(0, i), boy), gw(ws.slice(i), boy)); if (m < enW) { enW = m; en = i; } }
+        satirlar = [ws.slice(0, en), ws.slice(en)];
+      }
+      const enGenis = Math.max(...satirlar.map((l) => gw(l, boy)));
+      if (enGenis > sinirW) boy *= sinirW / enGenis;
+      const giris = zipla(ara(t, 0, 0.18)), y0 = H * (p.y ?? 0.7) - (satirlar.length - 1) * boy * 0.62;
+      let ic = '';
+      satirlar.forEach((sat, si) => {
+        const y = y0 + si * boy * 1.24;
+        const parca = sat.map((w, i) => {
+          const simdi = t >= w.bas && t < w.son + 0.02;
+          const renk = simdi ? (yigin ? '#111' : p.renk) : '#fff';
+          const vurgu = yigin && simdi ? `stroke="${p.renk}" stroke-width="${boy * 0.42}"` : `stroke="#000" stroke-width="${boy * 0.14}"`;
+          return `<tspan fill="${renk}" ${vurgu}>${kac(w.k)}</tspan>${i < sat.length - 1 ? '<tspan> </tspan>' : ''}`;
+        }).join('');
+        ic += `<text x="${W / 2}" y="${y}" text-anchor="middle" ${YAZI} font-weight="900" font-size="${boy}" stroke="#000" stroke-width="${boy * 0.14}" stroke-linejoin="round" paint-order="stroke" xml:space="preserve">${parca}</text>`;
+      });
+      return `<g transform="translate(${W / 2} ${y0}) scale(${0.85 + 0.15 * giris}) translate(${-W / 2} ${-y0})" opacity="${Math.min(1, giris * 1.5)}">${ic}</g>`;
+    },
+  },
   'alt-bant': {
     aciklama: 'Alt bant: isim + unvan, soldan kayarak girer',
     alanlar: { metin: 'İsim', metin2: 'Unvan / açıklama' },
@@ -191,15 +229,232 @@ ${p.metin2 ? `<text x="${W * 0.15}" y="${cy + boy * 1.6 + satir.length * boy * 1
 </g>`;
     },
   },
+  bolum: {
+    aciklama: 'Bölüm kartı: “BÖLÜM 1” ve bölüm adı, şeritlerle açılır',
+    alanlar: { metin: 'Bölüm adı', metin2: 'Üst satır (ör. BÖLÜM 1)' },
+    sure: 3,
+    ciz({ W, H, t, d, p }) {
+      const k = Math.min(W, H), boy = k * 0.075, { g, c } = gc(t, d, 0.6, 0.4), cy = H * (p.y ?? 0.45);
+      const s1 = cik(ara(g, 0, 0.6)) * c, s2 = cik(ara(g, 0.2, 0.8)) * c, gw = Math.max(gen(p.metin, boy), k * 0.3) + boy * 2;
+      return `<rect x="${W / 2 - gw / 2}" y="${cy - boy * 1.9}" width="${gw * s1}" height="${boy * 0.75}" fill="${p.renk}"/>
+<text x="${W / 2 - gw / 2 + boy * 0.4}" y="${cy - boy * 1.33}" ${YAZI} font-weight="800" font-size="${boy * 0.45}" fill="#111" opacity="${ara(g, 0.3, 0.7) * c}">${kac(p.metin2 || 'BÖLÜM')}</text>
+<rect x="${W / 2 + gw / 2 - gw * s2}" y="${cy - boy * 1.05}" width="${gw * s2}" height="${boy * 1.5}" fill="#111" fill-opacity="0.88"/>
+<text x="${W / 2}" y="${cy}" text-anchor="middle" ${YAZI} font-weight="900" font-size="${boy}" fill="#fff" opacity="${ara(g, 0.5, 0.9) * c}">${kac(p.metin)}</text>`;
+    },
+  },
+  'geri-sayim': {
+    aciklama: '3-2-1 geri sayım (metin: kaçtan başlasın)',
+    alanlar: { metin: 'Başlangıç sayısı (varsayılan 3)' },
+    sure: 3,
+    ciz({ W, H, t, d, p }) {
+      const k = Math.min(W, H), n = Math.max(1, Math.round(Number(p.metin) || 3)), adim = d / n, i = Math.min(n - 1, Math.floor(t / adim)), u = (t - i * adim) / adim;
+      const r = k * 0.16, s = 0.7 + 0.3 * zipla(ara(u, 0, 0.35));
+      return `<g transform="translate(${W / 2} ${H * (p.y ?? 0.45)})" opacity="${1 - ara(u, 0.85, 1) * (i === n - 1 ? 1 : 0.6)}">
+<circle r="${r}" fill="#111" fill-opacity="0.6"/>
+<circle r="${r}" fill="none" stroke="${p.renk}" stroke-width="${k * 0.012}" pathLength="1000" stroke-dasharray="1000" stroke-dashoffset="${1000 * u}" transform="rotate(-90)"/>
+<text y="${r * 0.36}" text-anchor="middle" ${YAZI} font-weight="900" font-size="${r * 1.05}" fill="#fff" transform="scale(${s})">${n - i}</text></g>`;
+    },
+  },
+  konum: {
+    aciklama: 'Konum iğnesi ve yer adı (şehir, mekân)',
+    alanlar: { metin: 'Yer adı', metin2: 'Alt satır (isteğe bağlı)' },
+    sure: 3,
+    ciz({ W, H, t, d, p }) {
+      const k = Math.min(W, H), boy = k * 0.045, { g, c } = gc(t, d, 0.5, 0.3), x = W * (p.x ?? 0.08), y = H * (p.y ?? 0.15);
+      const dus = (1 - zipla(ara(g, 0, 0.6))) * k * 0.08, pr = boy * 0.75;
+      return `<g opacity="${c}">
+<g transform="translate(${x + pr} ${y - dus})"><path d="M0 ${pr * 1.4} C${-pr * 0.4} ${pr * 0.6} ${-pr} ${pr * 0.2} ${-pr} ${-pr * 0.3} A${pr} ${pr} 0 1 1 ${pr} ${-pr * 0.3} C${pr} ${pr * 0.2} ${pr * 0.4} ${pr * 0.6} 0 ${pr * 1.4}Z" fill="${p.renk}"/><circle cy="${-pr * 0.3}" r="${pr * 0.38}" fill="#111"/></g>
+<g opacity="${ara(g, 0.4, 1)}" transform="translate(${(1 - cik(ara(g, 0.4, 1))) * -k * 0.03} 0)">
+<text x="${x + pr * 2.6}" y="${y + boy * 0.2}" ${YAZI} font-weight="800" font-size="${boy}" fill="#fff" stroke="#000" stroke-opacity="0.45" stroke-width="${boy * 0.08}" paint-order="stroke">${kac(p.metin)}</text>
+${p.metin2 ? `<text x="${x + pr * 2.6}" y="${y + boy * 1.15}" ${YAZI} font-weight="600" font-size="${boy * 0.6}" fill="#fff" stroke="#000" stroke-opacity="0.45" stroke-width="${boy * 0.05}" paint-order="stroke">${kac(p.metin2)}</text>` : ''}</g></g>`;
+    },
+  },
+  uyari: {
+    aciklama: 'Ekranın üstünde uyarı şeridi (ör. “DİKKAT”, “SON DAKİKA”)',
+    alanlar: { metin: 'Uyarı yazısı', metin2: 'Sol etiket (varsayılan DİKKAT)' },
+    sure: 3,
+    ciz({ W, H, t, d, p }) {
+      const k = Math.min(W, H), boy = k * 0.04, { g, c } = gc(t, d, 0.4, 0.3), y = H * (p.y ?? 0.08), hh = boy * 1.8;
+      const et = p.metin2 || 'DİKKAT', ew = gen(et, boy) * 1.25 + boy * 1.4, sw = cik(g) * c;
+      return `<g transform="translate(0 ${y})">
+<rect x="0" y="0" width="${W * sw}" height="${hh}" fill="#111" fill-opacity="0.85"/>
+<rect x="0" y="0" width="${ew * sw}" height="${hh}" fill="${p.renk}"/>
+<text x="${boy * 0.7}" y="${hh / 2 + boy * 0.36}" ${YAZI} font-weight="900" font-size="${boy}" fill="#111" opacity="${sw}">${kac(et)}</text>
+<text x="${ew + boy * 0.7}" y="${hh / 2 + boy * 0.36}" ${YAZI} font-weight="700" font-size="${boy}" fill="#fff" opacity="${ara(g, 0.5, 1) * c}">${kac(p.metin)}</text></g>`;
+    },
+  },
+  liste: {
+    aciklama: 'Madde listesi, maddeler sırayla belirir (metin: "a | b | c")',
+    alanlar: { metin: 'Maddeler: "bir | iki | üç"', metin2: 'Başlık (isteğe bağlı)' },
+    sure: 4,
+    ciz({ W, H, t, d, p }) {
+      const k = Math.min(W, H), boy = k * 0.045, { c } = gc(t, d, 0.3, 0.3), m = String(p.metin || '').split('|').map((x) => x.trim()).filter(Boolean);
+      const x = W * (p.x ?? 0.1), y0 = H * (p.y ?? 0.35);
+      return `<g opacity="${c}">${p.metin2 ? `<text x="${x}" y="${y0 - boy * 1.4}" ${YAZI} font-weight="900" font-size="${boy * 1.2}" fill="${p.renk}" stroke="#000" stroke-opacity="0.4" stroke-width="${boy * 0.06}" paint-order="stroke">${kac(p.metin2)}</text>` : ''}
+${m.map((s, i) => { const u = cik(ara(t, 0.25 + i * 0.35, 0.6 + i * 0.35)), y = y0 + i * boy * 1.8; return `<g opacity="${u}" transform="translate(${(1 - u) * -k * 0.05} 0)"><rect x="${x}" y="${y - boy * 0.95}" width="${boy * 1.3}" height="${boy * 1.3}" rx="${boy * 0.25}" fill="${p.renk}"/><text x="${x + boy * 0.65}" y="${y - boy * 0.02}" text-anchor="middle" ${YAZI} font-weight="900" font-size="${boy * 0.8}" fill="#111">${i + 1}</text><text x="${x + boy * 1.8}" y="${y}" ${YAZI} font-weight="700" font-size="${boy}" fill="#fff" stroke="#000" stroke-opacity="0.45" stroke-width="${boy * 0.07}" paint-order="stroke">${kac(s)}</text></g>`; }).join('')}</g>`;
+    },
+  },
+  isaret: {
+    aciklama: 'Büyük tik (doğru) ya da çarpı (yanlış) işareti çizilir',
+    alanlar: { metin: '"dogru" ya da "yanlis"' },
+    sure: 1.8,
+    ciz({ W, H, t, d, p }) {
+      const k = Math.min(W, H), r = k * (p.boyut ?? 0.13), { g, c } = gc(t, d, 0.5, 0.3), yanlis = /yanl|x|hay|cross/i.test(p.metin || '');
+      const renk = p.renkVerildi ? p.renk : yanlis ? '#ef4444' : '#22c55e', cz = cik(ara(g, 0.2, 1));
+      const yol = yanlis ? `M${-r * 0.4} ${-r * 0.4} L${r * 0.4} ${r * 0.4} M${r * 0.4} ${-r * 0.4} L${-r * 0.4} ${r * 0.4}` : `M${-r * 0.45} 0 L${-r * 0.1} ${r * 0.35} L${r * 0.5} ${-r * 0.35}`;
+      return `<g opacity="${c}" transform="translate(${W * (p.x ?? 0.5)} ${H * (p.y ?? 0.45)}) scale(${0.5 + 0.5 * zipla(ara(g, 0, 0.5))})"><circle r="${r}" fill="${renk}"/><path d="${yol}" fill="none" stroke="#fff" stroke-width="${r * 0.18}" stroke-linecap="round" stroke-linejoin="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${100 * (1 - cz)}"/></g>`;
+    },
+  },
+  puan: {
+    aciklama: 'Yıldızlı puan (ör. 4.5 / 5), yıldızlar sırayla dolar',
+    alanlar: { metin: 'Puan (0-5)', metin2: 'Açıklama (isteğe bağlı)' },
+    sure: 2.5,
+    ciz({ W, H, t, d, p }) {
+      const k = Math.min(W, H), r = k * 0.045, { g, c } = gc(t, d, 0.3, 0.3), puan = Math.min(5, Math.max(0, Number(String(p.metin).replace(',', '.')) || 0));
+      const yildiz = (x, dolu, kimlik) => { const n = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; n.push(`${(x + Math.cos(a) * rr).toFixed(1)},${(Math.sin(a) * rr).toFixed(1)}`); } return `<clipPath id="y${kimlik}"><rect x="${x - r}" y="${-r}" width="${2 * r * dolu}" height="${2 * r}"/></clipPath><polygon points="${n.join(' ')}" fill="#3f3f46"/><polygon points="${n.join(' ')}" fill="${p.renk}" clip-path="url(#y${kimlik})"/>`; };
+      let ic = '';
+      for (let i = 0; i < 5; i++) ic += yildiz((i - 2) * r * 2.3, Math.min(1, Math.max(0, puan - i)) * cik(ara(t, 0.3 + i * 0.15, 0.6 + i * 0.15)), i);
+      return `<g opacity="${c}" transform="translate(${W / 2} ${H * (p.y ?? 0.45)}) scale(${0.8 + 0.2 * zipla(g)})"><rect x="${-r * 6.6}" y="${-r * 1.6}" width="${r * 13.2}" height="${p.metin2 ? r * 4.6 : r * 3.2}" rx="${r * 0.6}" fill="#111" fill-opacity="0.75"/>${ic}
+${p.metin2 ? `<text y="${r * 2.3}" text-anchor="middle" ${YAZI} font-weight="700" font-size="${r * 0.85}" fill="#fff">${kac(p.metin2)}</text>` : ''}</g>`;
+    },
+  },
+  balon: {
+    aciklama: 'Konuşma balonu (x, y: balonun gösterdiği nokta)',
+    alanlar: { metin: 'Balondaki yazı' },
+    sure: 2.5,
+    ciz({ W, H, t, d, p }) {
+      const k = Math.min(W, H), boy = k * 0.042, { g, c } = gc(t, d, 0.35, 0.25), x = W * (p.x ?? 0.5), y = H * (p.y ?? 0.4);
+      const gw = gen(p.metin, boy) + boy * 1.6, gh = boy * 2, bx = Math.min(W - gw - k * 0.03, Math.max(k * 0.03, x - gw * 0.3)), by = y - k * 0.06 - gh;
+      return `<g opacity="${c}" transform="translate(${x} ${y}) scale(${Math.max(0.001, zipla(g))}) translate(${-x} ${-y})">
+<path d="M${x - boy * 0.5} ${by + gh - 1} L${x} ${y} L${x + boy * 0.5} ${by + gh - 1}Z" fill="#fff"/>
+<rect x="${bx}" y="${by}" width="${gw}" height="${gh}" rx="${gh / 2}" fill="#fff"/>
+<text x="${bx + gw / 2}" y="${by + gh / 2 + boy * 0.36}" text-anchor="middle" ${YAZI} font-weight="700" font-size="${boy}" fill="#111">${kac(p.metin)}</text></g>`;
+    },
+  },
+  'kayan-yazi': {
+    aciklama: 'Altta sağdan sola kayan haber şeridi',
+    alanlar: { metin: 'Kayan yazı', metin2: 'Sol etiket (varsayılan GÜNDEM)' },
+    sure: 8,
+    ciz({ W, H, t, d, p }) {
+      const k = Math.min(W, H), boy = k * 0.035, hh = boy * 1.9, y = H * (p.y ?? 0.9), { g, c } = gc(t, d, 0.4, 0.4);
+      const et = p.metin2 || 'GÜNDEM', ew = gen(et, boy) * 1.25 + boy * 1.4, tw = gen(p.metin, boy) + W * 0.2, kay = W - ((t * k * 0.25) % (tw + W));
+      return `<g opacity="${Math.min(g * 2, 1) * c}"><clipPath id="ks"><rect x="${ew}" y="${y}" width="${W - ew}" height="${hh}"/></clipPath>
+<rect x="0" y="${y}" width="${W}" height="${hh}" fill="#111" fill-opacity="0.88"/>
+<text x="${kay}" y="${y + hh / 2 + boy * 0.36}" ${YAZI} font-weight="600" font-size="${boy}" fill="#fff" clip-path="url(#ks)">${kac(p.metin)}</text>
+<rect x="0" y="${y}" width="${ew}" height="${hh}" fill="${p.renk}"/><text x="${boy * 0.7}" y="${y + hh / 2 + boy * 0.36}" ${YAZI} font-weight="900" font-size="${boy}" fill="#111">${kac(et)}</text></g>`;
+    },
+  },
+};
+
+// ---------- katman geçişleri ----------
+// Kesimin üstüne ayrı bir katman olarak oturur (ışık, film, şekil, flaş, glitch). Ortası (t = d/2) kesim anıdır;
+// kesim anında ekranı örter, böylece alttaki iki klibe dokunulmaz.
+const rnd = (i) => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); };
+const tepe = (u) => Math.sin(Math.PI * Math.min(1, Math.max(0, u))); // 0→1→0
+
+export const KATMAN_GECISLERI = {
+  'isik-sizintisi': {
+    kategori: 'ışık', aciklama: 'Sıcak ışık sızıntısı yandan akar, kesimde ekranı aydınlatır',
+    ciz({ W, H, t, d, p }) {
+      const u = t / d, g = p.guc ?? 1, a = tepe(u), k = Math.max(W, H), x = W * (-0.3 + 1.6 * u);
+      return `<defs><radialGradient id="l1"><stop offset="0" stop-color="#fff6e0" stop-opacity="${Math.min(1, 0.95 * a * g)}"/><stop offset="0.35" stop-color="${p.renk}" stop-opacity="${Math.min(1, 0.8 * a * g)}"/><stop offset="1" stop-color="${p.renk}" stop-opacity="0"/></radialGradient>
+<radialGradient id="l2"><stop offset="0" stop-color="#ff4d2e" stop-opacity="${0.55 * a * g}"/><stop offset="1" stop-color="#ff4d2e" stop-opacity="0"/></radialGradient></defs>
+<rect width="${W}" height="${H}" fill="#fff3dc" opacity="${Math.pow(a, 3) * 0.75 * Math.min(1, g)}"/>
+<ellipse cx="${x}" cy="${H * 0.45}" rx="${k * 0.7 * (0.6 + 0.4 * g)}" ry="${k * 0.55}" fill="url(#l1)"/>
+<ellipse cx="${x - W * 0.35}" cy="${H * 0.7}" rx="${k * 0.45}" ry="${k * 0.35}" fill="url(#l2)"/>`;
+    },
+  },
+  'isik-huzmesi': {
+    kategori: 'ışık', aciklama: 'Parlak çapraz ışık hüzmesi ekranı süpürür',
+    ciz({ W, H, t, d, p }) {
+      const u = t / d, g = p.guc ?? 1, a = tepe(u), k = Math.hypot(W, H), x = -k * 0.6 + u * k * 1.6, gen = k * 0.22 * (0.6 + 0.6 * g) * (0.4 + a);
+      return `<defs><linearGradient id="h" x1="0" x2="1"><stop offset="0" stop-color="${p.renk}" stop-opacity="0"/><stop offset="0.45" stop-color="${p.renk}" stop-opacity="${0.8 * g}"/><stop offset="0.5" stop-color="#ffffff" stop-opacity="1"/><stop offset="0.55" stop-color="${p.renk}" stop-opacity="${0.8 * g}"/><stop offset="1" stop-color="${p.renk}" stop-opacity="0"/></linearGradient></defs>
+<rect width="${W}" height="${H}" fill="#ffffff" opacity="${Math.pow(a, 6) * Math.min(1, g)}"/>
+<g transform="rotate(-25 ${W / 2} ${H / 2})"><rect x="${x - gen / 2}" y="${-k}" width="${gen}" height="${k * 3}" fill="url(#h)"/></g>`;
+    },
+  },
+  'film-yanigi': {
+    kategori: 'film', aciklama: 'Eski film yanığı: kenarlardan turuncu yanık büyür, kesimde ekranı kaplar',
+    ciz({ W, H, t, d, p }) {
+      const u = t / d, g = p.guc ?? 1, a = tepe(u), k = Math.max(W, H);
+      let lekeler = '';
+      for (let i = 0; i < 6; i++) {
+        const kx = rnd(i + 1) < 0.5 ? -0.1 : 1.1, ky = rnd(i + 7);
+        const r = k * (0.15 + 0.6 * a * g) * (0.6 + 0.5 * rnd(i + 3));
+        lekeler += `<circle cx="${W * kx}" cy="${H * ky}" r="${r}" fill="url(#f)"/>`;
+      }
+      return `<defs><radialGradient id="f"><stop offset="0" stop-color="#fffbe8"/><stop offset="0.3" stop-color="#ffc24a"/><stop offset="0.65" stop-color="#ff5a1f" stop-opacity="0.85"/><stop offset="1" stop-color="#a01800" stop-opacity="0"/></radialGradient></defs>
+<g opacity="${Math.min(1, a * 1.4)}">${lekeler}</g><rect width="${W}" height="${H}" fill="#ffe3b0" opacity="${Math.pow(a, 4) * Math.min(1, g)}"/>`;
+    },
+  },
+  'flas-beyaz': {
+    kategori: 'flaş', aciklama: 'Beyaz patlama flaşı',
+    ciz({ W, H, t, d, p }) {
+      const u = t / d, a = u < 0.5 ? Math.pow(u * 2, 3) : Math.pow((1 - u) * 2, 1.5);
+      return `<rect width="${W}" height="${H}" fill="${p.renkVerildi ? p.renk : '#ffffff'}" opacity="${Math.min(1, a * (p.guc ?? 1))}"/>`;
+    },
+  },
+  'flas-cift': {
+    kategori: 'flaş', aciklama: 'İki kez çakan fotoğraf makinesi flaşı',
+    ciz({ W, H, t, d, p }) {
+      const u = t / d, a = Math.max(Math.exp(-Math.pow((u - 0.3) / 0.06, 2)), Math.exp(-Math.pow((u - 0.5) / 0.08, 2)));
+      return `<rect width="${W}" height="${H}" fill="${p.renkVerildi ? p.renk : '#ffffff'}" opacity="${Math.min(1, a * (p.guc ?? 1))}"/>`;
+    },
+  },
+  'sekil-daire': {
+    kategori: 'şekil', aciklama: 'Ortadan büyüyen daire ekranı kapatır, sonra içinden açılır',
+    ciz({ W, H, t, d, p }) {
+      const u = t / d, R = Math.hypot(W, H) / 2 * 1.05, cx = W / 2, cy = H / 2;
+      if (u < 0.5) return `<circle cx="${cx}" cy="${cy}" r="${R * yumusak(u * 2)}" fill="${p.renk}"/>`;
+      const r = R * yumusak((u - 0.5) * 2);
+      return `<path fill-rule="evenodd" fill="${p.renk}" d="M0 0H${W}V${H}H0Z M${cx - r} ${cy} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0Z"/>`;
+    },
+  },
+  'sekil-serit': {
+    kategori: 'şekil', aciklama: 'Çapraz renkli şeritler kayarak geçer',
+    ciz({ W, H, t, d, p }) {
+      const u = t / d, k = Math.hypot(W, H), n = 5, sw = k / n * 1.02;
+      let ic = '';
+      for (let i = 0; i < n; i++) {
+        const gec = i * 0.06, giris = yumusak(ara(u, gec, 0.5)), cikis = yumusak(ara(u, 0.5 + gec, 1));
+        const x = -k + (giris - cikis) * 0 + k * (giris * 1 + cikis * 1) - k * 0;
+        ic += `<rect x="${-k * 1.2 + k * 1.2 * giris + k * 1.2 * cikis}" y="${-k / 2 + i * sw}" width="${k * 1.2}" height="${sw}" fill="${i % 2 ? '#111' : p.renk}"/>`;
+      }
+      return `<g transform="rotate(-20 ${W / 2} ${H / 2}) translate(${W / 2 - k / 2} ${H / 2 - k / 2 + k / 2})">${ic}</g>`;
+    },
+  },
+  'sekil-perde': {
+    kategori: 'şekil', aciklama: 'Üstten ve alttan iki panel kapanıp açılır',
+    ciz({ W, H, t, d, p }) {
+      const u = t / d, h = (H / 2 + 2) * (u < 0.5 ? cik(u * 2) : 1 - yumusak((u - 0.5) * 2));
+      return `<rect x="0" y="0" width="${W}" height="${h}" fill="${p.renk}"/><rect x="0" y="${H - h}" width="${W}" height="${h}" fill="${p.renk}"/>
+<rect x="0" y="${h - H * 0.006}" width="${W}" height="${H * 0.006}" fill="#111" opacity="${h > 2 ? 0.5 : 0}"/><rect x="0" y="${H - h}" width="${W}" height="${H * 0.006}" fill="#111" opacity="${h > 2 ? 0.5 : 0}"/>`;
+    },
+  },
+  'glitch-bant': {
+    kategori: 'glitch', aciklama: 'Dijital bozulma: renkli kayan bantlar ve bloklar',
+    ciz({ W, H, t, d, p }) {
+      const u = t / d, a = tepe(u), kare = Math.floor(t * 30), g = p.guc ?? 1;
+      let ic = '';
+      const n = Math.round(4 + 14 * a * g);
+      for (let i = 0; i < n; i++) {
+        const r = rnd(kare * 31 + i), y = rnd(kare * 17 + i * 3) * H, h = H * (0.005 + 0.06 * rnd(kare + i * 7)), x = (rnd(kare * 5 + i) - 0.5) * W * 0.3;
+        const renk = ['#ff0050', '#00e5ff', '#ffffff', p.renk, '#111111'][Math.floor(r * 5)];
+        ic += `<rect x="${x}" y="${y}" width="${W}" height="${h}" fill="${renk}" opacity="${0.35 + 0.6 * a}"/>`;
+      }
+      if (a > 0.85) ic += `<rect width="${W}" height="${H}" fill="${rnd(kare) < 0.5 ? '#111' : p.renk}" opacity="0.9"/>`;
+      return ic;
+    },
+  },
 };
 
 export const VARSAYILAN_RENK = '#f5a524';
 
 // t anındaki kare: tam SVG belgesi
 export function svgCiz(ad, p, t, W, H) {
-  const s = SABLONLAR[ad];
+  const s = SABLONLAR[ad] || KATMAN_GECISLERI[ad];
   if (!s) throw new Error(`Grafik şablonu yok: ${ad}`);
-  const d = p.sure || s.sure;
-  const ic = s.ciz({ W, H, t: Math.min(Math.max(t, 0), d), d, p: { renk: VARSAYILAN_RENK, ...p } });
+  const d = p.sure || s.sure || 0.8;
+  const ic = s.ciz({ W, H, t: Math.min(Math.max(t, 0), d), d, p: { renk: VARSAYILAN_RENK, ...p, renkVerildi: !!p.renk } });
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${ic}</svg>`;
 }

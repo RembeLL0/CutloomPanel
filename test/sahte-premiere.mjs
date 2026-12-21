@@ -157,7 +157,7 @@ export function sahteOrtam({ dosya, sure, fps = 25, W = 1920, H = 1080 }) {
   });
   const qe = {
     project: {
-      getActiveSequence: () => ({ addTracks(nv) { for (let i = 0; i < nv; i++) proje.aktif.v.push(new Iz(proje.aktif, true)); }, getVideoTrackAt: (i) => proje.aktif.v[i] && qeIz(proje.aktif.v[i]), getAudioTrackAt: (i) => proje.aktif.a[i] && qeIz(proje.aktif.a[i]) }),
+      getActiveSequence: () => ({ addTracks(nv, vi, na = 0) { for (let i = 0; i < nv; i++) proje.aktif.v.push(new Iz(proje.aktif, true)); for (let i = 0; i < na; i++) proje.aktif.a.push(new Iz(proje.aktif, false)); }, getVideoTrackAt: (i) => proje.aktif.v[i] && qeIz(proje.aktif.v[i]), getAudioTrackAt: (i) => proje.aktif.a[i] && qeIz(proje.aktif.a[i]) }),
       getVideoTransitionByName: (ad) => (GECISLER.includes(ad) ? { name: ad } : null),
       getVideoTransitionList: () => GECISLER,
       getVideoEffectByName: (ad) => (EFEKTLER[ad] ? { name: ad } : null),

@@ -8,10 +8,13 @@ kesimler ve anahtar kareler olarak durur, son dokunuşu sen yaparsın.
 - **Sessizlik ve "eee" temizliği:** sesi analiz eder, duraklamaları tüm izlerden siler, ses-görüntü senkronu bozulmaz.
 - **Konuşmayı yazıya dökme:** kelime kelime, zamanıyla (bilgisayarda çalışır, internete gönderilmez).
 - **Zoom:** ani (jump zoom) ya da yumuşak yaklaşma; birden çok kesime yayılabilir.
-- **Geçişler (16):** zoom, zoom-dışı, whip, dikey whip, kayma, dikey kayma, spin, spin-zoom, yuvarlan, sarsıntı, vuruş, zıplama, elastik, glitch, karart, bulanık. Hepsi anahtar kareyle yapılır, sonradan elle düzenlenir. Hareketli geçişlerde gerçek hareket bulanıklığı için Dönüştür (Transform) efekti ve 360° deklanşör kullanılır. Premiere'in hazır geçişleri de çalışır.
-- **Grafikler (12):** alt bant, başlık, vurgu kelimesi, etiket, ok, daire, abone düğmesi, anket, sayaç, ilerleme çubuğu, alıntı kartı, sosyal hesap rozeti. Animasyonlu, şeffaf arka planlı video (ProRes 4444) olarak üretilir ve V2 ve üstüne konur.
+- **Kamera geçişleri (29):** zoom, whip, spin, kayma, sarsıntı, düşme, sallanma, fırlat, nabız, glitch… Anahtar kareyle yapılır, sonradan elle düzenlenir. Hareketli olanlarda Dönüştür (Transform) efektiyle gerçek hareket bulanıklığı (360° deklanşör). Güç ayarı, isteğe bağlı otomatik ses.
+- **Katman geçişleri (9):** ışık sızıntısı, ışık hüzmesi, film yanığı, beyaz flaş, çift flaş, daire, şerit, perde, glitch bantları. Kesimin üstüne ayrı katman olarak oturur, kliplere dokunmaz; renk seçilebilir. Premiere'in hazır geçişleri de çalışır.
+- **Grafikler (21):** alt bant, başlık, bölüm kartı, vurgu kelimesi, etiket, ok, daire, abone düğmesi, anket, sayaç, geri sayım, konum, uyarı şeridi, liste, doğru/yanlış işareti, yıldız puanı, konuşma balonu, kayan yazı, ilerleme çubuğu, alıntı kartı, sosyal hesap rozeti. Animasyonlu, şeffaf arka planlı video (ProRes 4444) olarak üretilir ve V2 ve üstüne konur.
 - **Renk filtreleri (10):** sinematik, sıcak, soğuk, canlı, soluk, siyah-beyaz, gece, retro, pastel, dram. Lumetri Renk ayarı olarak yazılır; aynı görünümün .cube LUT dosyası da üretilir.
-- **Altyazı:** konuşmadan otomatik altyazı izi.
+- **Altyazı:** konuşmadan otomatik; Premiere altyazı izi ya da animasyonlu viral altyazı (karaoke: söylenen kelime yanar; yığın: büyük harf, kelime renkli vurguyla).
+- **Ses:** 10 ses efekti (whoosh, impact, riser, pop, tık, ding, glitch, flaş…; ffmpeg ile üretilir), konuşmada müziği kısma, ses eşitleme (-14 LUFS vb.), müzik vuruşlarına işaret ya da kesim.
+- **Sarsıntı ve sahne algılama:** istenen anda vuruşlu sarsıntı; çekim değişimlerinde işaret ya da kesim.
 - **İşaretler:** kesit ve bölüm başlarına marker.
 - **Stiller:** YouTube kesiti, Reels/Shorts, podcast, belgesel.
 - **Yedek:** Claude ilk değişiklikten önce sekansın yedeğini alır; paneldeki "Yedeğe dön" ile geri dönülür.

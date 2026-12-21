@@ -6,18 +6,23 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import ffmpeg from 'ffmpeg-static';
 import sharp from 'sharp';
-import { SABLONLAR, svgCiz } from './sablonlar.js';
+import { SABLONLAR, KATMAN_GECISLERI, svgCiz } from './sablonlar.js';
 
 const KLASOR = path.join(os.homedir(), '.cutloom', 'grafikler');
 
+export function katmanGecisListesi() {
+  return Object.entries(KATMAN_GECISLERI).map(([ad, s]) => ({ ad, kategori: s.kategori, aciklama: s.aciklama }));
+}
+
 export function grafikListesi() {
-  return Object.entries(SABLONLAR).map(([ad, s]) => ({ ad, aciklama: s.aciklama, alanlar: s.alanlar, varsayilanSure: s.sure }));
+  return Object.entries(SABLONLAR).filter(([, s]) => !s.gizli).map(([ad, s]) => ({ ad, aciklama: s.aciklama, alanlar: s.alanlar, varsayilanSure: s.sure }));
 }
 
 // p: { metin, metin2, renk, x, y, boyut, sure }  →  { dosya, sure }
 export async function grafikUret(ad, p, { W, H, fps }) {
-  if (!SABLONLAR[ad]) throw new Error(`Grafik şablonu yok: ${ad}. Şunlar var: ${Object.keys(SABLONLAR).join(', ')}`);
-  const sure = Number(p.sure) || SABLONLAR[ad].sure;
+  const sab = SABLONLAR[ad] || KATMAN_GECISLERI[ad];
+  if (!sab) throw new Error(`Grafik şablonu yok: ${ad}. Şunlar var: ${Object.keys(SABLONLAR).join(', ')}`);
+  const sure = Number(p.sure) || sab.sure || 0.8;
   const kareSay = Math.max(1, Math.round(sure * fps));
   fs.mkdirSync(KLASOR, { recursive: true });
   const ozet = crypto.createHash('sha1').update(JSON.stringify([ad, p, W, H, fps])).digest('hex').slice(0, 10);
