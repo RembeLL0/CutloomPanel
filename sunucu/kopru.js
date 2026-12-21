@@ -10,7 +10,7 @@ export function kopruKur({ kayit = () => {} } = {}) {
     host: '127.0.0.1',
     port: PORT,
     // Tarayıcıdaki sitelerin bağlanmasını engelle: panel dosyadan açılır.
-    verifyClient: ({ origin }) => !origin || origin === 'null' || origin.startsWith('file:'),
+    verifyClient: ({ origin }) => !origin || origin === 'null' || origin.startsWith('file:') || origin === process.env.CUTLOOM_DEMO_ORIGIN,
   });
   wss.on('error', (e) => {
     hata = e.code === 'EADDRINUSE'

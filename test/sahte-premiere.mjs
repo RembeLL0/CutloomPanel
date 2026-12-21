@@ -101,9 +101,9 @@ class Sekans {
 
 const GECISLER = ['Cross Dissolve', 'Dip to Black', 'Dip to White', 'Film Dissolve', 'Push'];
 
-export function sahteOrtam({ dosya, sure, fps = 25 }) {
+export function sahteOrtam({ dosya, sure, fps = 25, W = 1920, H = 1080 }) {
   const proje = { sekanslar: [], aktif: null, kok: [] };
-  const s = new Sekans('Röportaj', { fps });
+  const s = new Sekans('Röportaj', { fps, W, H });
   s.proje = proje; proje.sekanslar.push(s); proje.aktif = s;
   s.v[0].ekle({ ad: path.basename(dosya), bas: 0, son: sure, kaynakBas: 0, dosya });
   s.a[0].ekle({ ad: path.basename(dosya), bas: 0, son: sure, kaynakBas: 0, dosya });
@@ -150,5 +150,6 @@ export function sahteOrtam({ dosya, sure, fps = 25 }) {
     proje,
     calistir: (istek) => vm.runInContext(`cutloomCalistir(${JSON.stringify(istek)})`, baglam),
     surum: () => vm.runInContext('cutloomSurum()', baglam),
+    kod: (k) => vm.runInContext(k, baglam),
   };
 }

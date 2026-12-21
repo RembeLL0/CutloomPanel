@@ -34,6 +34,15 @@ Claude ──(MCP)──> sunucu (Node) ──(yerel WebSocket 127.0.0.1:47160)�
 - `panel/`: Premiere içindeki panel (CEP) ve sekansı düzenleyen komutlar (`jsx/cutloom.jsx`).
 - `stiller/`: kurgu tarifleri; yeni stil için yeni bir JSON dosyası eklemek yeterli.
 
+## Demo (Premiere olmadan görmek için)
+
+```
+node demo/demo.mjs
+```
+
+http://127.0.0.1:8770 adresinde gerçek panel, kurgulanan videonun önizlemesi ve zaman çizelgesi açılır.
+"Senaryoyu başlat" Claude'un yerine örnek bir istek çalıştırır; sunucu, panel ve kurgu komutları gerçektir.
+
 ## Test
 
 ```

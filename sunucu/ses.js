@@ -69,15 +69,21 @@ async function model() {
 // Tüm dosyanın kelime listesi (kaynak zamanında). Sonuç diske önbelleklenir.
 export async function yaziyaDok(dosya, { dil = 'turkish' } = {}) {
   dosyaVarMi(dosya);
-  const yol = path.join(ONBELLEK, `yazi-${anahtar(dosya, MODEL + dil)}.json`);
+  const yol = path.join(ONBELLEK, `yazi2-${anahtar(dosya, MODEL + dil)}.json`);
   if (fs.existsSync(yol)) return JSON.parse(fs.readFileSync(yol, 'utf8'));
   const ses = await sesiOku(dosya);
   if (!ses.length) return { kelimeler: [], sure: 0 };
   const p = await model();
   const o = await p(ses, { language: dil, task: 'transcribe', chunk_length_s: 30, stride_length_s: 5, return_timestamps: 'word' });
-  const kelimeler = (o.chunks || [])
-    .map((c) => ({ k: c.text.trim(), bas: c.timestamp[0], son: c.timestamp[1] ?? c.timestamp[0] }))
-    .filter((w) => w.k && w.bas !== null);
+  // Kelime parçaları Türkçe harfleri (Ş, ğ…) bazen ikiye böler; tam metin doğru çözülür.
+  // Kelime sayısı tutuyorsa yazımı tam metinden al, tutmuyorsa bozuk karakterleri temizle.
+  const parcalar = (o.chunks || []).filter((c) => c.text.trim() && c.timestamp[0] !== null);
+  const dogru = String(o.text || '').trim().split(/\s+/).filter(Boolean);
+  const ayni = dogru.length === parcalar.length;
+  const temizle = (t) => t.replace(/[\ufffd\ud800-\udfff]/g, '').trim();
+  const kelimeler = parcalar
+    .map((c, i) => ({ k: ayni ? dogru[i] : temizle(c.text), bas: c.timestamp[0], son: c.timestamp[1] ?? c.timestamp[0] }))
+    .filter((w) => w.k);
   const sonuc = { kelimeler, sure: ses.length / 16000 };
   fs.writeFileSync(yol, JSON.stringify(sonuc));
   return sonuc;

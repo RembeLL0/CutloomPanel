@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Cutloom paneli · demo</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #0f0f11; color: #d4d4d8; font: 13px/1.45 "Segoe UI", system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 16px; border-bottom: 1px solid #26262a; }
+body { overflow-x: hidden; }
+header b { color: #f4f4f5; font-size: 14px; }
+header small { color: #71717a; }
+header button { margin-left: auto; }
+button { background: #f5a524; color: #18181b; border: 0; border-radius: 5px; padding: 7px 14px; font: 600 12px inherit; font-family: inherit; cursor: pointer; }
+button.ikincil { background: #2a2a2e; color: #e4e4e7; border: 1px solid #3a3a3f; font-weight: 500; }
+button:disabled { opacity: .45; cursor: default; }
+main { display: flex; flex-wrap: wrap; gap: 14px; padding: 14px 16px; align-items: flex-start; }
+#sohbet { flex: 1 1 260px; min-width: 240px; }
+.kutu { background: #161619; border: 1px solid #26262a; border-radius: 8px; }
+.baslik { padding: 8px 12px; border-bottom: 1px solid #26262a; color: #a1a1aa; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+#sohbet { height: 520px; display: flex; flex-direction: column; }
+@media (max-width: 760px) { #sohbet { height: 260px; } }
+#mesajlar { flex: 1; overflow: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.m { padding: 7px 10px; border-radius: 6px; max-width: 95%; overflow-wrap: anywhere; }
+.m.sen { background: #2a2a2e; align-self: flex-end; }
+.m.claude { background: transparent; border: 1px solid #2c2c30; }
+.m.claude::before { content: "Claude"; display: block; color: #f5a524; font-size: 11px; font-weight: 600; margin-bottom: 2px; }
+.m.arac { font: 11px Consolas, monospace; color: #71717a; padding: 0 10px; }
+.m.hata { color: #f87171; }
+#oynatici { width: 300px; }
+#cerceve { position: relative; width: 300px; overflow: hidden; background: #000; border-radius: 6px; }
+#cerceve video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 50%; }
+#alt { position: absolute; left: 8%; right: 8%; bottom: 12%; text-align: center; font: 800 20px/1.2 "Segoe UI", sans-serif; color: #fff; text-shadow: 0 2px 6px #000, 0 0 2px #000; }
+#kontrol { display: flex; align-items: center; gap: 8px; padding: 8px 0; }
+#tc { font: 12px Consolas, monospace; color: #a1a1aa; }
+#panel { width: 320px; height: 520px; border: 1px solid #26262a; border-radius: 8px; overflow: hidden; }
+#panel iframe { width: 100%; height: 100%; border: 0; }
+#zc { margin: 0 16px 16px; }
+#zc canvas { display: block; width: 100%; height: 190px; cursor: pointer; }
+.not { color: #71717a; font-size: 12px; padding: 0 16px 16px; }
+</style>
+</head>
+<body>
+<header>
+  <b>Cutloom paneli · demo</b>
+  <small>Premiere yerine sahte ortam, Claude yerine senaryo. Sunucu, panel ve kurgu komutları gerçek.</small>
+  <button id="baslat">Senaryoyu başlat</button>
+</header>
+<main>
+  <section id="sohbet" class="kutu">
+    <div class="baslik">Claude sohbeti</div>
+    <div id="mesajlar"><div class="m arac">“Senaryoyu başlat”a bas.</div></div>
+  </section>
+  <section id="oynatici">
+    <div class="kutu"><div class="baslik">Program monitörü</div></div>
+    <div id="cerceve"><video id="v" src="/medya" preload="auto" playsinline></video><div id="alt"></div></div>
+    <div id="kontrol"><button class="ikincil" id="oynat">▶ Oynat</button><span id="tc">00:00.00</span></div>
+  </section>
+  <section id="panel"><iframe src="/panel/index.html" title="Cutloom paneli"></iframe></section>
+</main>
+<section id="zc" class="kutu">
+  <div class="baslik" id="zcb">Zaman çizelgesi</div>
+  <canvas id="c"></canvas>
+</section>
+<p class="not">Turuncu: zoom (düz bant = ani zoom, eğri = yumuşak zoom) · ◆ geçiş · mavi: altyazı izi · ▼ işaret. Zaman çizelgesine tıklayarak oradan oynat.</p>
+<script>
+var D = null, t = 0, oynuyor = false, sonZaman = 0, sonSohbet = -1;
+var v = document.getElementById('v'), c = document.getElementById('c'), cx = c.getContext('2d');
+
+function yumusat(x) { return x * x * (3 - 2 * x); }
+function deger(p, x) {
+  if (!p) return null;
+  var a = p.anahtarlar;
+  if (!a.length) return p.deger;
+  a = a.slice().sort(function (p, q) { return p[0] - q[0]; });
+  if (x <= a[0][0]) return a[0][1];
+  if (x >= a[a.length - 1][0]) return a[a.length - 1][1];
+  for (var i = 1; i < a.length; i++) if (x <= a[i][0]) {
+    var u = yumusat((x - a[i - 1][0]) / Math.max(1e-6, a[i][0] - a[i - 1][0])), p0 = a[i - 1][1], p1 = a[i][1];
+    if (p0 instanceof Array) return [p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u];
+    return p0 + (p1 - p0) * u;
+  }
+}
+function klipAt(x) { if (!D) return null; for (var i = 0; i < D.v1.length; i++) if (D.v1[i].bas <= x && x < D.v1[i].son) return D.v1[i]; return null; }
+function tc(x) { var m = Math.floor(x / 60), s = x - m * 60; return ('0' + m).slice(-2) + ':' + ('0' + s.toFixed(2)).slice(-5); }
+
+function kare() {
+  var k = klipAt(t);
+  if (k) {
+    var mt = k.kaynakBas + (t - k.bas);
+    if (Math.abs(v.currentTime - mt) > 0.12 || !oynuyor) v.currentTime = mt;
+    var s = deger(k.olcek, t) / 100, p = deger(k.konum, t), r = deger(k.aci, t);
+    var dx = (p[0] - D.W / 2) / D.W * 100, dy = (p[1] - D.H / 2) / D.H * 100;
+    v.style.transform = 'translate(' + dx + '%,' + dy + '%) rotate(' + r + 'deg) scale(' + s + ')';
+  }
+  var a = '';
+  if (D) for (var i = 0; i < D.altyazi.length; i++) if (D.altyazi[i].bas <= t && t < D.altyazi[i].son) a = D.altyazi[i].metin;
+  document.getElementById('alt').textContent = a;
+  document.getElementById('tc').textContent = tc(t) + ' / ' + tc(D ? D.sure : 0);
+  ciz();
+}
+
+function dongu() {
+  if (oynuyor) {
+    var simdi = performance.now();
+    t += (simdi - sonZaman) / 1000; sonZaman = simdi;
+    if (!D || t >= D.sure) { dur(); t = D ? D.sure : 0; }
+    else if (v.paused) v.play().catch(function () {});
+  }
+  kare();
+  setTimeout(dongu, 33);
+}
+function oynat() { if (D && t >= D.sure - 0.05) t = 0; oynuyor = true; sonZaman = performance.now(); v.play().catch(function () {}); document.getElementById('oynat').textContent = '❚❚ Durdur'; }
+function dur() { oynuyor = false; v.pause(); document.getElementById('oynat').textContent = '▶ Oynat'; }
+document.getElementById('oynat').onclick = function () { oynuyor ? dur() : oynat(); };
+
+function ciz() {
+  var w = c.clientWidth, h = c.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cx.clearRect(0, 0, w, h);
+  if (!D) return;
+  var bas = 44, sure = Math.max(D.sure, 1), px = (w - bas - 10) / sure, X = function (s) { return bas + s * px; };
+  var izler = [['V1', 30, 52], ['C1', 92, 26], ['A1', 128, 34]];
+  cx.font = '11px Segoe UI'; cx.textBaseline = 'middle';
+  // cetvel
+  cx.fillStyle = '#52525b';
+  for (var s = 0; s <= sure; s += 1) { cx.fillRect(X(s), 12, 1, s % 5 ? 4 : 8); if (s % 5 === 0) cx.fillText(s + 's', X(s) + 3, 10); }
+  izler.forEach(function (z) { cx.fillStyle = '#71717a'; cx.fillText(z[0], 12, z[1] + z[2] / 2); cx.fillStyle = '#1c1c20'; cx.fillRect(bas, z[1], w - bas - 10, z[2]); });
+  // V1
+  D.v1.forEach(function (k) {
+    var x0 = X(k.bas), x1 = X(k.son), y = 30, hh = 52;
+    cx.fillStyle = '#3f4a5c'; cx.fillRect(x0 + 0.5, y, x1 - x0 - 1, hh);
+    var sabit = !k.olcek.anahtarlar.length && k.olcek.deger !== 100;
+    if (sabit) { cx.fillStyle = 'rgba(245,165,36,.35)'; cx.fillRect(x0 + 0.5, y, x1 - x0 - 1, hh); }
+    if (k.olcek.anahtarlar.length) {
+      cx.strokeStyle = '#f5a524'; cx.lineWidth = 2; cx.beginPath();
+      for (var xx = x0; xx <= x1; xx += 2) { var val = deger(k.olcek, (xx - bas) / px); var yy = y + hh - 6 - (val - 100) / 70 * (hh - 12); xx === x0 ? cx.moveTo(xx, yy) : cx.lineTo(xx, yy); }
+      cx.stroke();
+    }
+    var hareketli = k.konum.anahtarlar.length || k.aci.anahtarlar.length || (k.olcek.anahtarlar.some(function (a) { return a[1] >= 150; }));
+    if (hareketli || (k.gecisler && k.gecisler.length)) { cx.fillStyle = '#f4f4f5'; cx.fillText('◆', x0 - 4, y + 10); }
+    cx.fillStyle = '#c7d2e0'; cx.save(); cx.beginPath(); cx.rect(x0, y, x1 - x0, hh); cx.clip();
+    cx.fillText(sabit ? 'zoom ' + Math.round(k.olcek.deger) + '%' : '', x0 + 5, y + hh - 10); cx.restore();
+  });
+  // C1 altyazı
+  D.altyazi.forEach(function (a) {
+    var x0 = X(a.bas), x1 = X(a.son);
+    cx.fillStyle = '#2b4f6e'; cx.fillRect(x0 + 0.5, 92, x1 - x0 - 1, 26);
+    cx.save(); cx.beginPath(); cx.rect(x0, 92, x1 - x0, 26); cx.clip(); cx.fillStyle = '#dbeafe'; cx.fillText(a.metin, x0 + 4, 105); cx.restore();
+  });
+  // A1
+  D.a1.forEach(function (k) { var x0 = X(k.bas), x1 = X(k.son); cx.fillStyle = '#35503f'; cx.fillRect(x0 + 0.5, 128, x1 - x0 - 1, 34); });
+  // işaretler
+  D.isaretler.forEach(function (m) { cx.fillStyle = '#f5a524'; cx.fillText('▼', X(m.zaman) - 4, 22); });
+  // oynatma kafası
+  cx.fillStyle = '#ef4444'; cx.fillRect(X(t) - 1, 14, 2, h - 20);
+  c.onclick = function (e) { var r = c.getBoundingClientRect(); t = Math.max(0, Math.min(D.sure, (e.clientX - r.left - bas) / px)); kare(); };
+}
+
+function sohbetCiz() {
+  if (!D || D.sohbet.length === sonSohbet) return;
+  sonSohbet = D.sohbet.length;
+  var m = document.getElementById('mesajlar');
+  m.innerHTML = '';
+  D.sohbet.forEach(function (s) { var d = document.createElement('div'); d.className = 'm ' + s.kim; d.textContent = s.metin; m.appendChild(d); });
+  m.scrollTop = m.scrollHeight;
+}
+
+function yokla() {
+  fetch('/durum').then(function (r) { return r.json(); }).then(function (d) {
+    var once = D && JSON.stringify([D.v1, D.altyazi, D.sekans]);
+    D = d;
+    if (once && once !== JSON.stringify([D.v1, D.altyazi, D.sekans]) && t > D.sure) t = 0;
+    document.getElementById('cerceve').style.height = Math.round(300 * D.H / D.W) + 'px';
+    document.getElementById('zcb').textContent = 'Zaman çizelgesi · ' + D.sekans + ' · ' + D.sure.toFixed(2) + ' sn';
+    document.getElementById('baslat').disabled = D.calisiyor;
+    if (!D.calisiyor && D.sohbet.length && sonSohbet > 0 && sonSohbet !== D.sohbet.length) {}
+    sohbetCiz();
+  }).catch(function () {}).then(function () { setTimeout(yokla, 400); });
+}
+document.getElementById('baslat').onclick = function () { fetch('/baslat', { method: 'POST' }); this.disabled = true; };
+yokla(); dongu();
+</script>
+</body>
+</html>

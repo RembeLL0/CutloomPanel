@@ -1,6 +1,6 @@
 // Panel: Claude tarafındaki Cutloom sunucusuna bağlanır, gelen komutları Premiere'de çalıştırır.
 (function () {
-  var PORT = 47160;
+  var PORT = window.CUTLOOM_PORT || 47160;
   var $ = function (id) { return document.getElementById(id); };
   var ws = null, aktif = 0;
 
