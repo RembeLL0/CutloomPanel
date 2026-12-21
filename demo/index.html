@@ -30,6 +30,8 @@ main { display: flex; flex-wrap: wrap; gap: 14px; padding: 14px 16px; align-item
 #oynatici { width: 300px; }
 #cerceve { position: relative; width: 300px; overflow: hidden; background: #000; border-radius: 6px; }
 #cerceve video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 50%; }
+#graf { position: absolute; inset: 0; pointer-events: none; }
+#graf svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 #alt { position: absolute; left: 8%; right: 8%; bottom: 12%; text-align: center; font: 800 20px/1.2 "Segoe UI", sans-serif; color: #fff; text-shadow: 0 2px 6px #000, 0 0 2px #000; }
 #kontrol { display: flex; align-items: center; gap: 8px; padding: 8px 0; }
 #tc { font: 12px Consolas, monospace; color: #a1a1aa; }
@@ -53,7 +55,7 @@ main { display: flex; flex-wrap: wrap; gap: 14px; padding: 14px 16px; align-item
   </section>
   <section id="oynatici">
     <div class="kutu"><div class="baslik">Program monitörü</div></div>
-    <div id="cerceve"><video id="v" src="/medya" preload="auto" playsinline></video><div id="alt"></div></div>
+    <div id="cerceve"><video id="v" src="/medya" preload="auto" playsinline></video><div id="graf"></div><div id="alt"></div></div>
     <div id="kontrol"><button class="ikincil" id="oynat">▶ Oynat</button><span id="tc">00:00.00</span></div>
   </section>
   <section id="panel"><iframe src="/panel/index.html" title="Cutloom paneli"></iframe></section>
@@ -62,7 +64,8 @@ main { display: flex; flex-wrap: wrap; gap: 14px; padding: 14px 16px; align-item
   <div class="baslik" id="zcb">Zaman çizelgesi</div>
   <canvas id="c"></canvas>
 </section>
-<p class="not">Turuncu: zoom (düz bant = ani zoom, eğri = yumuşak zoom) · ◆ geçiş · mavi: altyazı izi · ▼ işaret. Zaman çizelgesine tıklayarak oradan oynat.</p>
+<p class="not">Turuncu: zoom (düz bant = ani zoom, eğri = yumuşak zoom) · ◆ geçiş · mor: grafik izleri (V2, V3) · V1 altındaki ince çizgi: renk filtresi · mavi: altyazı izi · ▼ işaret. Zaman çizelgesine tıklayarak oradan oynat.</p>
+<script type="module">import { svgCiz } from "/sablonlar.js"; window.svgCiz = svgCiz;</script>
 <script>
 var D = null, t = 0, oynuyor = false, sonZaman = 0, sonSohbet = -1;
 var v = document.getElementById('v'), c = document.getElementById('c'), cx = c.getContext('2d');
@@ -84,15 +87,32 @@ function deger(p, x) {
 function klipAt(x) { if (!D) return null; for (var i = 0; i < D.v1.length; i++) if (D.v1[i].bas <= x && x < D.v1[i].son) return D.v1[i]; return null; }
 function tc(x) { var m = Math.floor(x / 60), s = x - m * 60; return ('0' + m).slice(-2) + ':' + ('0' + s.toFixed(2)).slice(-5); }
 
+function durumAt(k, x) {
+  var s = deger(k.olcek, x) / 100, p = deger(k.konum, x), r = deger(k.aci, x);
+  if (k.tr) { var p2 = deger(k.tr.konum, x); s *= deger(k.tr.olcek, x) / 100; r += deger(k.tr.aci, x); p = [p[0] + p2[0] - D.W / 2, p[1] + p2[1] - D.H / 2]; }
+  return { s: s, r: r, dx: (p[0] - D.W / 2) / D.W * 100, dy: (p[1] - D.H / 2) / D.H * 100 };
+}
+
 function kare() {
   var k = klipAt(t);
   if (k) {
     var mt = k.kaynakBas + (t - k.bas);
     if (Math.abs(v.currentTime - mt) > 0.12 || !oynuyor) v.currentTime = mt;
-    var s = deger(k.olcek, t) / 100, p = deger(k.konum, t), r = deger(k.aci, t);
-    var dx = (p[0] - D.W / 2) / D.W * 100, dy = (p[1] - D.H / 2) / D.H * 100;
-    v.style.transform = 'translate(' + dx + '%,' + dy + '%) rotate(' + r + 'deg) scale(' + s + ')';
+    var g = durumAt(k, t), g2 = durumAt(k, t + 1 / 30);
+    v.style.transform = 'translate(' + g.dx + '%,' + g.dy + '%) rotate(' + g.r + 'deg) scale(' + g.s + ')';
+    v.style.opacity = deger(k.opak, t) / 100;
+    // hareket bulanıklığı (Dönüştür efekti) için hıza göre bulanıklık; Gauss için değerin kendisi
+    var hiz = k.tr ? Math.abs(g2.dx - g.dx) + Math.abs(g2.dy - g.dy) + Math.abs(g2.s - g.s) * 60 + Math.abs(g2.r - g.r) * 0.6 : 0;
+    var bl = Math.min(14, hiz * 0.9) + (k.bulanik ? deger(k.bulanik, t) * 0.12 : 0);
+    var renk = '';
+    for (var j = 0; j < D.renkler.length; j++) if (D.renkler[j].bas <= t && t < D.renkler[j].son) renk = D.renkler[j].css;
+    v.style.filter = renk + (bl > 0.3 ? ' blur(' + bl.toFixed(1) + 'px)' : '');
   }
+  var gs = '';
+  if (D && window.svgCiz) D.ust.forEach(function (iz) { iz.forEach(function (g) {
+    if (g.sablon && g.bas <= t && t < g.son) gs += window.svgCiz(g.sablon, g.p, t - g.bas, D.W, D.H);
+  }); });
+  document.getElementById('graf').innerHTML = gs;
   var a = '';
   if (D) for (var i = 0; i < D.altyazi.length; i++) if (D.altyazi[i].bas <= t && t < D.altyazi[i].son) a = D.altyazi[i].metin;
   document.getElementById('alt').textContent = a;
@@ -115,13 +135,16 @@ function dur() { oynuyor = false; v.pause(); document.getElementById('oynat').te
 document.getElementById('oynat').onclick = function () { oynuyor ? dur() : oynat(); };
 
 function ciz() {
+  if (D) { var istenen = (30 + D.ust.length * 24 + 140) + 'px'; if (c.style.height !== istenen) c.style.height = istenen; }
   var w = c.clientWidth, h = c.clientHeight, dpr = window.devicePixelRatio || 1;
-  if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
+  if (c.width !== w * dpr || c.height !== h * dpr) { c.width = w * dpr; c.height = h * dpr; }
   cx.setTransform(dpr, 0, 0, dpr, 0, 0);
   cx.clearRect(0, 0, w, h);
   if (!D) return;
   var bas = 44, sure = Math.max(D.sure, 1), px = (w - bas - 10) / sure, X = function (s) { return bas + s * px; };
-  var izler = [['V1', 30, 52], ['C1', 92, 26], ['A1', 128, 34]];
+  var ust = D.ust.length, uy = 30, izler = [];
+  for (var u = ust - 1; u >= 0; u--) { izler.push(['V' + (u + 2), uy, 20]); uy += 24; }
+  var v1y = uy; izler.push(['V1', v1y, 52], ['C1', v1y + 62, 26], ['A1', v1y + 98, 34]);
   cx.font = '11px Segoe UI'; cx.textBaseline = 'middle';
   // cetvel
   cx.fillStyle = '#52525b';
@@ -129,9 +152,10 @@ function ciz() {
   izler.forEach(function (z) { cx.fillStyle = '#71717a'; cx.fillText(z[0], 12, z[1] + z[2] / 2); cx.fillStyle = '#1c1c20'; cx.fillRect(bas, z[1], w - bas - 10, z[2]); });
   // V1
   D.v1.forEach(function (k) {
-    var x0 = X(k.bas), x1 = X(k.son), y = 30, hh = 52;
+    var x0 = X(k.bas), x1 = X(k.son), y = v1y, hh = 52;
     cx.fillStyle = '#3f4a5c'; cx.fillRect(x0 + 0.5, y, x1 - x0 - 1, hh);
     var sabit = !k.olcek.anahtarlar.length && k.olcek.deger !== 100;
+    var trVar = k.tr && (k.tr.olcek.anahtarlar.length || k.tr.konum.anahtarlar.length || k.tr.aci.anahtarlar.length);
     if (sabit) { cx.fillStyle = 'rgba(245,165,36,.35)'; cx.fillRect(x0 + 0.5, y, x1 - x0 - 1, hh); }
     if (k.olcek.anahtarlar.length) {
       cx.strokeStyle = '#f5a524'; cx.lineWidth = 2; cx.beginPath();
@@ -139,18 +163,23 @@ function ciz() {
       cx.stroke();
     }
     var hareketli = k.konum.anahtarlar.length || k.aci.anahtarlar.length || (k.olcek.anahtarlar.some(function (a) { return a[1] >= 150; }));
-    if (hareketli || (k.gecisler && k.gecisler.length)) { cx.fillStyle = '#f4f4f5'; cx.fillText('◆', x0 - 4, y + 10); }
+    if (hareketli || trVar || (k.gecisler && k.gecisler.length)) { cx.fillStyle = '#f4f4f5'; cx.fillText('◆', x0 - 4, y + 10); }
     cx.fillStyle = '#c7d2e0'; cx.save(); cx.beginPath(); cx.rect(x0, y, x1 - x0, hh); cx.clip();
     cx.fillText(sabit ? 'zoom ' + Math.round(k.olcek.deger) + '%' : '', x0 + 5, y + hh - 10); cx.restore();
   });
   // C1 altyazı
   D.altyazi.forEach(function (a) {
     var x0 = X(a.bas), x1 = X(a.son);
-    cx.fillStyle = '#2b4f6e'; cx.fillRect(x0 + 0.5, 92, x1 - x0 - 1, 26);
-    cx.save(); cx.beginPath(); cx.rect(x0, 92, x1 - x0, 26); cx.clip(); cx.fillStyle = '#dbeafe'; cx.fillText(a.metin, x0 + 4, 105); cx.restore();
+    cx.fillStyle = '#2b4f6e'; cx.fillRect(x0 + 0.5, v1y + 62, x1 - x0 - 1, 26);
+    cx.save(); cx.beginPath(); cx.rect(x0, v1y + 62, x1 - x0, 26); cx.clip(); cx.fillStyle = '#dbeafe'; cx.fillText(a.metin, x0 + 4, v1y + 75); cx.restore();
   });
   // A1
-  D.a1.forEach(function (k) { var x0 = X(k.bas), x1 = X(k.son); cx.fillStyle = '#35503f'; cx.fillRect(x0 + 0.5, 128, x1 - x0 - 1, 34); });
+  D.a1.forEach(function (k) { var x0 = X(k.bas), x1 = X(k.son); cx.fillStyle = '#35503f'; cx.fillRect(x0 + 0.5, v1y + 98, x1 - x0 - 1, 34); });
+  // grafik izleri
+  D.ust.forEach(function (iz, u) { var y = 30 + (ust - 1 - u) * 24; iz.forEach(function (g) {
+    var x0 = X(g.bas), x1 = X(g.son); cx.fillStyle = '#5b3f73'; cx.fillRect(x0 + 0.5, y, x1 - x0 - 1, 20);
+    cx.save(); cx.beginPath(); cx.rect(x0, y, x1 - x0, 20); cx.clip(); cx.fillStyle = '#f3e8ff'; cx.fillText(g.sablon || 'grafik', x0 + 4, y + 10); cx.restore(); }); });
+  if (D.renkler.length) { cx.fillStyle = '#f5a524'; cx.fillRect(bas, v1y + 53, w - bas - 10, 3); }
   // işaretler
   D.isaretler.forEach(function (m) { cx.fillStyle = '#f5a524'; cx.fillText('▼', X(m.zaman) - 4, 22); });
   // oynatma kafası

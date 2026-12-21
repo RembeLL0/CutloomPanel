@@ -2,6 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { spawnSync } from 'node:child_process';
+import ffmpeg from 'ffmpeg-static';
 
 const TICK = 254016000000;
 
@@ -21,6 +23,7 @@ class Ozellik {
   setValueAtKey(t, v) { if (!this.anahtarlar.has(r(t.seconds))) throw new Error('anahtar yok: ' + t.seconds); this.anahtarlar.set(r(t.seconds), v); }
   setInterpolationTypeAtKey(t, tip) { this.interp.set(r(t.seconds), tip); }
   setValue(v) { if (this.tv) throw new Error('zamanla değişen özelliğe setValue'); this.deger = v; }
+  getValueAtKey(t) { return this.anahtarlar.get(r(t.seconds)); }
   getValue() { return this.deger; }
   kopya() { const o = new Ozellik(this.displayName, structuredClone(this.deger)); o.tv = this.tv; o.anahtarlar = new Map(this.anahtarlar); o.interp = new Map(this.interp); return o; }
 }
@@ -60,6 +63,11 @@ class Klip {
 
 class Iz {
   constructor(sekans, video) { this.sekans = sekans; this.video = video; this.ogeler = []; this.kilit = false; }
+  overwriteClip(oge, t) {
+    const sure = oge.sure ?? 5;
+    for (const k of [...this.ogeler]) if (k.start.seconds < t.seconds + sure && k.end.seconds > t.seconds) throw new Error('sahte: üst üste yazma denenmedi');
+    const k = this.ekle({ ad: oge.name, bas: r(t.seconds), son: r(t.seconds + sure), kaynakBas: 0, dosya: oge.yol }); k.grafik = true; return true;
+  }
   get clips() { return dizi(this.ogeler); }
   isLocked() { return this.kilit; }
   sirala() { this.ogeler.sort((a, b) => a.start.seconds - b.start.seconds); }
@@ -101,6 +109,23 @@ class Sekans {
 
 const GECISLER = ['Cross Dissolve', 'Dip to Black', 'Dip to White', 'Film Dissolve', 'Push'];
 
+// QE ile eklenebilen efektler (Premiere'deki adları ve özellik sıraları)
+const EFEKTLER = {
+  'Gaussian Blur': (W, H) => ({ displayName: 'Gaussian Blur', matchName: 'AE.ADBE Gaussian Blur 2', properties: dizi([new Ozellik('Blurriness', 0), new Ozellik('Blur Dimensions', 1), new Ozellik('Repeat Edge Pixels', false)]) }),
+  'Transform': (W, H) => ({ displayName: 'Transform', matchName: 'AE.ADBE Geometry2', properties: dizi([
+    new Ozellik('Anchor Point', [W / 2, H / 2]), new Ozellik('Position', [W / 2, H / 2]), new Ozellik('Uniform Scale', true), new Ozellik('Scale', 100),
+    new Ozellik('Scale Width', 100), new Ozellik('Skew', 0), new Ozellik('Skew Axis', 0), new Ozellik('Rotation', 0), new Ozellik('Opacity', 100),
+    new Ozellik("Use Composition's Shutter Angle", true), new Ozellik('Shutter Angle', 0), new Ozellik('Sampling', 1)]) }),
+  'Lumetri Color': () => ({ displayName: 'Lumetri Color', matchName: 'AE.ADBE Lumetri', properties: dizi(['Temperature', 'Tint', 'Exposure', 'Contrast', 'Highlights', 'Shadows', 'Whites', 'Blacks', 'Saturation', 'Faded Film', 'Sharpen', 'Vibrance']
+    .map((a) => new Ozellik(a, a === 'Saturation' ? 100 : 0))) }),
+};
+
+// içe alınan videonun süresi
+const sureOku = (f) => {
+  const m = spawnSync(ffmpeg, ['-i', f], { encoding: 'utf8' }).stderr.match(/Duration: (\d+):(\d+):([\d.]+)/);
+  return m ? m.slice(1).reduce((t, x) => t * 60 + Number(x), 0) : undefined;
+};
+
 export function sahteOrtam({ dosya, sure, fps = 25, W = 1920, H = 1080 }) {
   const proje = { sekanslar: [], aktif: null, kok: [] };
   const s = new Sekans('Röportaj', { fps, W, H });
@@ -116,7 +141,7 @@ export function sahteOrtam({ dosya, sure, fps = 25, W = 1920, H = 1080 }) {
       get sequences() { const d = [...proje.sekanslar]; d.numSequences = d.length; return d; },
       openSequence(id) { proje.aktif = proje.sekanslar.find((q) => q.sequenceID === id) || proje.aktif; return true; },
       rootItem: { get children() { return dizi(proje.kok); } },
-      importFiles(l) { for (const f of l) proje.kok.push({ name: path.basename(f), yol: f }); return true; },
+      importFiles(l) { for (const f of l) proje.kok.push({ name: path.basename(f), yol: f, sure: sureOku(f) }); return true; },
     },
     enableQE() { baglam.qe = qe; },
   };
@@ -126,14 +151,16 @@ export function sahteOrtam({ dosya, sure, fps = 25, W = 1920, H = 1080 }) {
     get numItems() { return iz.ogeler.length; },
     getItemAt(i) {
       const k = iz.ogeler[i];
-      return k && { type: 'Clip', start: k.start, end: k.end, addTransition(t, basta, sure) { k.gecisler.push({ ad: t.name, basta, sure }); } };
+      return k && { type: 'Clip', start: k.start, end: k.end, addTransition(t, basta, sure) { k.gecisler.push({ ad: t.name, basta, sure }); },
+        addVideoEffect(ef) { if (!ef || !EFEKTLER[ef.name]) throw new Error('efekt yok'); k.bilesen.push(EFEKTLER[ef.name](iz.sekans.W, iz.sekans.H)); } };
     },
   });
   const qe = {
     project: {
-      getActiveSequence: () => ({ getVideoTrackAt: (i) => proje.aktif.v[i] && qeIz(proje.aktif.v[i]), getAudioTrackAt: (i) => proje.aktif.a[i] && qeIz(proje.aktif.a[i]) }),
+      getActiveSequence: () => ({ addTracks(nv) { for (let i = 0; i < nv; i++) proje.aktif.v.push(new Iz(proje.aktif, true)); }, getVideoTrackAt: (i) => proje.aktif.v[i] && qeIz(proje.aktif.v[i]), getAudioTrackAt: (i) => proje.aktif.a[i] && qeIz(proje.aktif.a[i]) }),
       getVideoTransitionByName: (ad) => (GECISLER.includes(ad) ? { name: ad } : null),
       getVideoTransitionList: () => GECISLER,
+      getVideoEffectByName: (ad) => (EFEKTLER[ad] ? { name: ad } : null),
     },
   };
 

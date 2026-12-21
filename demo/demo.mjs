@@ -11,6 +11,7 @@ import ffmpeg from 'ffmpeg-static';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { sahteOrtam } from '../test/sahte-premiere.mjs';
+import { FILTRELER } from '../sunucu/renk.js';
 
 const KOK = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const WEB = 8770, KOPRU = '47197';
@@ -31,19 +32,26 @@ const yeniOrtam = () => sahteOrtam({ dosya: medya, sure: Math.floor(sure * 24) /
 let P = yeniOrtam();
 
 const sohbet = [];
+const grafikler = new Map(); // dosya adı → { sablon, p } (sayfa grafiği canlı çizer)
+const renkler = [];
 let calisiyor = false;
 
 // ---- sekansın anlık görüntüsü (sayfa çizer) ----
 function goruntu() {
   const s = P.proje.aktif;
-  const ozellik = (k, no) => {
-    const p = k.bilesen.find((c) => c.matchName === 'AE.ADBE Motion').properties[no];
-    return { deger: p.deger, anahtarlar: [...p.anahtarlar].map(([t, v]) => [k.start.seconds + t - k.inPoint.seconds, v]) };
+  const anah = (k, p) => ({ deger: p.deger, anahtarlar: [...p.anahtarlar].map(([t, v]) => [k.start.seconds + t - k.inPoint.seconds, v]) });
+  const bil = (k, m) => k.bilesen.find((c) => c.matchName === m);
+  const klip = (k, video) => {
+    if (!video) return { ad: k.name, bas: k.start.seconds, son: k.end.seconds };
+    const m = bil(k, 'AE.ADBE Motion'), tr = bil(k, 'AE.ADBE Geometry2'), gb = bil(k, 'AE.ADBE Gaussian Blur 2'), op = bil(k, 'AE.ADBE Opacity');
+    return {
+      ad: k.name, bas: k.start.seconds, son: k.end.seconds, kaynakBas: k.inPoint.seconds, gecisler: k.gecisler,
+      olcek: anah(k, m.properties[1]), konum: anah(k, m.properties[0]), aci: anah(k, m.properties[4]), opak: anah(k, op.properties[0]),
+      tr: tr ? { olcek: anah(k, tr.properties[3]), konum: anah(k, tr.properties[1]), aci: anah(k, tr.properties[7]) } : null,
+      bulanik: gb ? anah(k, gb.properties[0]) : null,
+    };
   };
-  const klip = (k, video) => ({
-    ad: k.name, bas: k.start.seconds, son: k.end.seconds, kaynakBas: k.inPoint.seconds,
-    ...(video ? { olcek: ozellik(k, 1), konum: ozellik(k, 0), aci: ozellik(k, 4), gecisler: k.gecisler } : {}),
-  });
+  const grafik = (k) => ({ bas: k.start.seconds, son: k.end.seconds, ...(grafikler.get(path.basename(k.dosya || '')) || {}) });
   const altyazi = [];
   for (const a of s.altyazilar) {
     const oge = P.proje.kok.find((o) => o.name === a.oge);
@@ -58,6 +66,7 @@ function goruntu() {
   return {
     sekans: s.name, W, H, sure: s.end.seconds, calisiyor, sohbet,
     v1: s.v[0].ogeler.map((k) => klip(k, true)), a1: s.a[0].ogeler.map((k) => klip(k)),
+    ust: s.v.slice(1).map((iz) => iz.ogeler.map(grafik)), renkler,
     altyazi, isaretler: s.isaretListe.map((m) => ({ zaman: m.start.seconds, ad: m.name })),
     sekanslar: P.proje.sekanslar.map((q) => q.name),
   };
@@ -90,6 +99,7 @@ http.createServer((req, res) => {
   if (req.method === 'POST' && u.pathname === '/baslat') { if (!calisiyor) senaryo().catch((e) => sohbet.push({ kim: 'hata', metin: e.message })); return res.end('ok'); }
   if (u.pathname === '/durum') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(goruntu())); }
   if (u.pathname === '/medya') return dosyaGonder(res, req, medya);
+  if (u.pathname === '/sablonlar.js') return dosyaGonder(res, req, path.join(KOK, 'sunucu/sablonlar.js'));
   if (u.pathname === '/panel/index.html') {
     const h = fs.readFileSync(path.join(KOK, 'panel/index.html'), 'utf8').replace('<script src="panel.js">', SIM + '<script src="panel.js">');
     res.writeHead(200, { 'Content-Type': TUR['.html'] }); return res.end(h);
@@ -121,6 +131,7 @@ async function senaryo() {
   calisiyor = true;
   sohbet.length = 0;
   P = yeniOrtam(); // her başlatmada kurgulanmamış sekansla başla
+  grafikler.clear(); renkler.length = 0;
   await bekle(600);
   sohbet.push({ kim: 'sen', metin: 'Bu videoyu YouTube kesiti tarzında kurgula: sessizlikleri ve tekrarı at, vurgularda zoom yap, ara yere geçiş koy, altyazı ekle.' });
   await bekle(1500);
@@ -140,20 +151,31 @@ async function senaryo() {
   const y2 = await arac('yaziya_dok');
   const k = y2.kelimeler;
   const bul = (r) => k.find((w) => r.test(w.k));
-  await claude('Cümle başlarına ani zoom, “yapay zeka” vurgusuna yumuşak zoom koyuyorum.');
+  await claude('Renk: sinematik filtre, tüm sekansa.');
+  const rk = await arac('renk_uygula', { filtre: 'sinematik' });
+  renkler.push({ bas: 0, son: 1e9, css: FILTRELER.sinematik.css });
+  await claude('Başa konuşmacı alt bandı.');
+  const ab = await arac('grafik_ekle', { sablon: 'alt-bant', zaman: 0.2, metin: 'Cutloom', metin2: 'Konuşarak kurgu', sure: 3 });
+  grafikler.set(ab.dosya, { sablon: 'alt-bant', p: { metin: 'Cutloom', metin2: 'Konuşarak kurgu', sure: 3 } });
+  await claude('Cümle başlarına ani zoom, “yapay zeka” vurgusuna yumuşak zoom ve ekranda kelime.');
   if (k[2]) await arac('zoom', { bas: k[2].bas, son: (k[5] || k.at(-1)).bas, olcek: 115, tur: 'ani' });
+  if (k[2]) await arac('gecis', { zaman: k[2].bas, tur: 'sarsinti', sure: 0.35 });
   const vurgu = bul(/yapay/i);
-  if (vurgu) await arac('zoom', { bas: Math.max(0, vurgu.bas - 0.1), son: Math.min(k.at(-1).son, vurgu.son + 1.2), olcek: 128, tur: 'yumusak', gecis: 0.35 });
+  if (vurgu) {
+    await arac('zoom', { bas: Math.max(0, vurgu.bas - 0.1), son: Math.min(k.at(-1).son, vurgu.son + 1.2), olcek: 128, tur: 'yumusak', gecis: 0.35 });
+    const vg = await arac('grafik_ekle', { sablon: 'vurgu', zaman: vurgu.bas, metin: 'yapay zeka', sure: 1.3, y: 0.3 });
+    grafikler.set(vg.dosya, { sablon: 'vurgu', p: { metin: 'yapay zeka', sure: 1.3, y: 0.3 } });
+  }
   const edit = bul(/edit/i);
   if (edit) {
-    await claude('“edit” kelimesinde konu değişiyor; oraya zoom geçişi.');
-    await arac('gecis', { zaman: edit.bas, tur: 'zoom', sure: 0.3 });
+    await claude('“edit” kelimesinde konu değişiyor; oraya hareket bulanıklıklı whip geçişi.');
+    await arac('gecis', { zaman: edit.bas, tur: 'whip', sure: 0.3 });
   }
   await claude('Altyazıyı ekliyorum, satırda 3 kelime.');
   await arac('altyazi_ekle', { en_cok_kelime: 3 });
   await arac('isaret_ekle', { isaretler: [{ zaman: 0, ad: 'Kesit başı', renk: 1 }] });
   const son = await arac('premiere_durum');
-  await claude(`Bitti. ${d.sure.toFixed(1)} sn → ${son.sure.toFixed(1)} sn: sessizlikler ve tekrar silindi, 2 zoom, 1 zoom geçişi, altyazı ve işaret eklendi. Hepsi sekansta normal klip ve anahtar kare olarak duruyor; beğenmediğin yeri elle düzeltebilirsin. Baştan istersen panelde “Yedeğe dön”.`);
+  await claude(`Bitti. ${d.sure.toFixed(1)} sn → ${son.sure.toFixed(1)} sn: sessizlikler ve tekrar silindi, sinematik renk, alt bant, 2 zoom, sarsıntı ve whip geçişi, “yapay zeka” vurgusu, altyazı ve işaret eklendi. Hepsi sekansta normal klip ve anahtar kare olarak duruyor; beğenmediğin yeri elle düzeltebilirsin. Baştan istersen panelde “Yedeğe dön”.`);
   calisiyor = false;
 }
 

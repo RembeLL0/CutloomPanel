@@ -273,9 +273,36 @@ K.zoom = function (a) {
   return { tur: 'yumusak', klipSayisi: L.length, olcek: olcek };
 };
 
-// kesim noktasında geçiş. Kendi geçişlerimiz anahtar kareyle yapılır;
-// diğer adlar Premiere'in hazır geçişlerinden aranır.
-var OZEL = { zoom: 1, whip: 1, spin: 1, kayma: 1 };
+// ---------- geçiş kütüphanesi ----------
+// Her geçiş bir tariftir: A (giden klibin son d saniyesi) ve B (gelen klibin ilk d saniyesi) için
+// özellik eğrileri. u: 0..1 arası konum; konum değerleri kare boyunun oranı; ölçek yüzde (klibin kendi
+// ölçeğine göre); aci derece; opak yüzde; bulanik Gauss bulanıklığı miktarı.
+// ara: y = yumuşak (bezier), d = doğrusal, s = sabit (sıçrayarak).
+var GECIS = {
+  'zoom':        { not: 'İçeri dalıp sonraki klipte geri açılır', A: [['olcek', 'y', [[0, 100], [1, 160]]], ['bulanik', 'y', [[0.5, 0], [1, 40]]]], B: [['olcek', 'y', [[0, 160], [1, 100]]], ['bulanik', 'y', [[0, 40], [0.5, 0]]]] },
+  'zoom-disi':   { not: 'Geri çekilerek kararır, sonraki klip yakından açılır', A: [['olcek', 'y', [[0, 100], [1, 70]]], ['opak', 'y', [[0.4, 100], [1, 0]]]], B: [['olcek', 'y', [[0, 135], [1, 100]]], ['opak', 'd', [[0, 0], [0.3, 100]]]] },
+  'whip':        { not: 'Hızlı yatay savrulma, hareket bulanıklığıyla', yon: true, A: [['konum', 'y', [[0, [0, 0]], [1, [1, 0]]]], ['olcek', 'y', [[0, 100], [1, 115]]], ['bulanik', 'y', [[0.3, 0], [1, 60]]]], B: [['konum', 'y', [[0, [-1, 0]], [1, [0, 0]]]], ['olcek', 'y', [[0, 115], [1, 100]]], ['bulanik', 'y', [[0, 60], [0.7, 0]]]] },
+  'whip-dikey':  { not: 'Hızlı dikey savrulma', yon: true, A: [['konum', 'y', [[0, [0, 0]], [1, [0, 1]]]], ['bulanik', 'y', [[0.3, 0], [1, 60]]]], B: [['konum', 'y', [[0, [0, -1]], [1, [0, 0]]]], ['bulanik', 'y', [[0, 60], [0.7, 0]]]] },
+  'kayma':       { not: 'Sade yatay kayma', yon: true, A: [['konum', 'y', [[0, [0, 0]], [1, [1, 0]]]]], B: [['konum', 'y', [[0, [-1, 0]], [1, [0, 0]]]]] },
+  'kayma-dikey': { not: 'Sade dikey kayma', yon: true, A: [['konum', 'y', [[0, [0, 0]], [1, [0, 1]]]]], B: [['konum', 'y', [[0, [0, -1]], [1, [0, 0]]]]] },
+  'spin':        { not: 'Dönerek geçiş', yon: true, A: [['aci', 'y', [[0, 0], [1, 180]]], ['olcek', 'y', [[0, 100], [1, 130]]], ['bulanik', 'y', [[0.4, 0], [1, 35]]]], B: [['aci', 'y', [[0, -180], [1, 0]]], ['olcek', 'y', [[0, 130], [1, 100]]], ['bulanik', 'y', [[0, 35], [0.6, 0]]]] },
+  'spin-zoom':   { not: 'Tam tur dönüp içeri dalar', yon: true, A: [['aci', 'y', [[0, 0], [1, 360]]], ['olcek', 'y', [[0, 100], [1, 200]]], ['bulanik', 'y', [[0.4, 0], [1, 45]]]], B: [['aci', 'y', [[0, -360], [1, 0]]], ['olcek', 'y', [[0, 200], [1, 100]]], ['bulanik', 'y', [[0, 45], [0.6, 0]]]] },
+  'yuvarlan':    { not: 'Dönerek yana yuvarlanır', yon: true, A: [['konum', 'y', [[0, [0, 0]], [1, [1.2, 0]]]], ['aci', 'y', [[0, 0], [1, 90]]]], B: [['konum', 'y', [[0, [-1.2, 0]], [1, [0, 0]]]], ['aci', 'y', [[0, -90], [1, 0]]]] },
+  'sarsinti':    { not: 'Kesimden sonra kamera sarsıntısı', B: [['olcek', 'd', [[0, 108], [1, 100]]], ['konum', 'y', [[0, [0.03, -0.02]], [0.15, [-0.03, 0.02]], [0.3, [0.02, 0.025]], [0.45, [-0.02, -0.015]], [0.65, [0.01, 0.01]], [1, [0, 0]]]], ['aci', 'y', [[0, 2], [0.2, -2], [0.4, 1.2], [0.7, -0.5], [1, 0]]]] },
+  'vurus':       { not: 'Sert punch-in: gelen klip yakından başlar', B: [['olcek', 'y', [[0, 125], [1, 100]]]] },
+  'ziplama':     { not: 'Gelen klip zıplayarak yerine oturur', B: [['olcek', 'y', [[0, 70], [0.6, 106], [0.8, 98], [1, 100]]], ['opak', 'd', [[0, 0], [0.25, 100]]]] },
+  'elastik':     { not: 'Lastik gibi esneyerek oturur', B: [['olcek', 'y', [[0, 140], [0.5, 94], [0.75, 103], [1, 100]]]] },
+  'glitch':      { not: 'Dijital titreme', A: [['olcek', 's', [[0.5, 100], [0.6, 104]]], ['konum', 's', [[0.5, [0, 0]], [0.65, [0.04, 0]], [0.8, [-0.05, 0.01]], [0.92, [0.03, -0.01]]]]], B: [['olcek', 's', [[0, 104], [0.5, 100]]], ['konum', 's', [[0, [-0.04, 0.01]], [0.15, [0.05, 0]], [0.3, [-0.02, -0.01]], [0.5, [0, 0]]]]] },
+  'karart':      { not: 'Siyaha kararıp açılır', A: [['opak', 'y', [[0, 100], [1, 0]]]], B: [['opak', 'y', [[0, 0], [1, 100]]]] },
+  'bulanik':     { not: 'Bulanıklaşarak geçer', A: [['bulanik', 'y', [[0, 0], [1, 80]]], ['olcek', 'y', [[0, 100], [1, 108]]]], B: [['bulanik', 'y', [[0, 80], [1, 0]]], ['olcek', 'y', [[0, 108], [1, 100]]]] }
+};
+GECIS['zoom-ici'] = GECIS['zoom'];
+
+var BULANIK_AD = ['Gaussian Blur', 'Gauss Bulanıklığı', 'Gaussian Bulanıklığı', 'Gauss Bulanıklaştırma'];
+var BULANIK_MATCH = 'AE.ADBE Gaussian Blur 2';
+var DONUSTUR_AD = ['Transform', 'Dönüştür', 'Dönüştürme'];
+var DONUSTUR_MATCH = 'AE.ADBE Geometry2';
+var ARA = { y: 5, d: 0, s: 4 };
 
 function komsular(s, x, izNo) {
   var ks = klipler(s.videoTracks[izNo || 0]), y = kare(s) / 2, A = null, B = null;
@@ -286,48 +313,116 @@ function komsular(s, x, izNo) {
   return { A: A, B: B };
 }
 
+function qeKlip(s, klip, izNo) {
+  var q = qeSekans(), iz = q.getVideoTrackAt(izNo || 0);
+  for (var i = 0; i < iz.numItems; i++) {
+    var it = iz.getItemAt(i);
+    if (it && it.type !== 'Empty' && Math.abs(sn(it.start) - sn(klip.start)) < kare(s) / 2) return it;
+  }
+  return null;
+}
+
+// klipte efekt yoksa QE ile ekler; bileşeni döner (bulunamazsa null)
+function efektEkle(s, klip, izNo, matchName, adlar) {
+  var c = bilesen(klip, matchName);
+  if (c) return c;
+  app.enableQE();
+  var it = qeKlip(s, klip, izNo), ef = null;
+  if (!it) return null;
+  for (var i = 0; i < adlar.length && !ef; i++) { try { ef = qe.project.getVideoEffectByName(adlar[i]); } catch (e) {} }
+  if (!ef) return null;
+  it.addVideoEffect(ef);
+  return bilesen(klip, matchName);
+}
+
+// bileşende ada göre özellik; bulunamazsa sıra numarasına düşer
+function ozellikAdla(c, adlar, yedekNo) {
+  var p = c.properties;
+  for (var i = 0; i < p.numItems; i++) for (var j = 0; j < adlar.length; j++) if (p[i].displayName === adlar[j]) return p[i];
+  return yedekNo === undefined ? null : p[yedekNo];
+}
+
+// Dönüştür efekti: gerçek hareket bulanıklığı için deklanşör açısı açılır
+function donustur(s, klip, izNo) {
+  var c = efektEkle(s, klip, izNo, DONUSTUR_MATCH, DONUSTUR_AD);
+  if (!c) return null;
+  try {
+    ozellikAdla(c, ['Use Composition\'s Shutter Angle', 'Kompozisyonun Deklanşör Açısını Kullan'], 9).setValue(false, true);
+    ozellikAdla(c, ['Shutter Angle', 'Deklanşör Açısı'], 10).setValue(360, true);
+  } catch (e) {}
+  return c;
+}
+
+function ozellikAl(s, klip, ad, izNo, tr) {
+  if (tr) {
+    if (ad === 'olcek') return ozellikAdla(tr, ['Scale', 'Scale Height', 'Ölçek', 'Ölçek Yüksekliği'], 3);
+    if (ad === 'konum') return ozellikAdla(tr, ['Position', 'Konum'], 1);
+    if (ad === 'aci') return ozellikAdla(tr, ['Rotation', 'Döndürme'], 7);
+  }
+  if (ad === 'olcek') return hareket(klip, 1);
+  if (ad === 'konum') return hareket(klip, 0);
+  if (ad === 'aci') return hareket(klip, 4);
+  if (ad === 'opak') { var o = bilesen(klip, 'AE.ADBE Opacity'); return o ? o.properties[0] : null; }
+  if (ad === 'bulanik') { var g = efektEkle(s, klip, izNo, BULANIK_MATCH, BULANIK_AD); return g ? g.properties[0] : null; }
+  return null;
+}
+
+function hareketli(egriler) {
+  for (var i = 0; i < egriler.length; i++) if (egriler[i][0] === 'konum' || egriler[i][0] === 'aci' || egriler[i][0] === 'olcek') return true;
+  return false;
+}
+
+// bir klibe tarifin eğrilerini uygular. t0: u=0 anı, t1: u=1 anı (sekans zamanı)
+// bulanik: 'hareket' (Dönüştür efektiyle gerçek hareket bulanıklığı), 'gauss' ya da 'yok'
+function egriUygula(s, klip, egriler, t0, t1, ayna, guc, izNo, bulanik) {
+  var st = s.getSettings(), W = st.videoFrameWidth, H = st.videoFrameHeight, n = 0, tr = null;
+  if (bulanik === 'hareket' && hareketli(egriler)) tr = donustur(s, klip, izNo);
+  for (var i = 0; i < egriler.length; i++) {
+    var ad = egriler[i][0], ara = ARA[egriler[i][1]], pts = egriler[i][2];
+    if (ad === 'bulanik' && (bulanik === 'yok' || tr)) continue;
+    var p = ozellikAl(s, klip, ad, izNo, tr);
+    if (!p) continue;
+    var taban = p.isTimeVarying() ? null : p.getValue();
+    if (ad === 'olcek' && typeof taban !== 'number') taban = 100;
+    if (ad === 'konum' && !(taban && taban.length === 2)) taban = [W / 2, H / 2];
+    for (var j = 0; j < pts.length; j++) {
+      var u = pts[j][0], v = pts[j][1], x = t0 + (t1 - t0) * u, deger;
+      if (ad === 'olcek') deger = taban * (100 + (v - 100) * guc) / 100;
+      else if (ad === 'konum') deger = [taban[0] + v[0] * W * ayna * guc, taban[1] + v[1] * H * guc];
+      else if (ad === 'aci') deger = v * ayna * guc;
+      else deger = v;
+      if (!p.isTimeVarying()) p.setTimeVarying(true);
+      var t = kz(klip, x);
+      p.addKey(t);
+      p.setValueAtKey(t, deger, true);
+      try { p.setInterpolationTypeAtKey(t, ara, true); } catch (e) {}
+      n++;
+    }
+  }
+  return { anahtar: n, bulaniklik: tr ? 'hareket' : bulanik };
+}
+
 K.gecis = function (a) {
-  var s = sekans(), x = oturt(s, a.zaman), izNo = a.iz || 0, d = a.sure || 0.4, tur = a.tur || 'zoom';
+  var s = sekans(), x = oturt(s, a.zaman), izNo = a.iz || 0, d = a.sure || 0.4, tur = String(a.tur || 'zoom').toLowerCase();
   var n = komsular(s, x, izNo);
   if (!n.A || !n.B) {
     bolIz(s, x, izNo);
     n = komsular(s, x, izNo);
   }
   if (!n.A || !n.B) throw new Error(x + '. saniyede iki klibin birleştiği bir kesim yok.');
-  var A = n.A, B = n.B, st = s.getSettings(), W = st.videoFrameWidth, H = st.videoFrameHeight;
-  var dA = Math.min(d, sn(A.end) - sn(A.start)), dB = Math.min(d, sn(B.end) - sn(B.start));
-  var g = a.guc || 1;
-  if (OZEL[tur]) {
-    if (tur === 'zoom') {
-      var z = 100 + 60 * g;
-      anahtar(hareket(A, 1), A, x - dA, 100, true); anahtar(hareket(A, 1), A, x - kare(s), z, true);
-      anahtar(hareket(B, 1), B, x, z, true); anahtar(hareket(B, 1), B, x + dB, 100, true);
-    } else if (tur === 'whip' || tur === 'kayma') {
-      var yon = a.yon === 'sag' ? 1 : -1, m = W * (tur === 'whip' ? 1 : 1) * yon;
-      var c = [W / 2, H / 2];
-      anahtar(hareket(A, 0), A, x - dA, [c[0], c[1]], true); anahtar(hareket(A, 0), A, x - kare(s), [c[0] + m, c[1]], true);
-      anahtar(hareket(B, 0), B, x, [c[0] - m, c[1]], true); anahtar(hareket(B, 0), B, x + dB, [c[0], c[1]], true);
-      if (tur === 'whip') {
-        anahtar(hareket(A, 1), A, x - dA, 100, true); anahtar(hareket(A, 1), A, x - kare(s), 115, true);
-        anahtar(hareket(B, 1), B, x, 115, true); anahtar(hareket(B, 1), B, x + dB, 100, true);
-      }
-    } else if (tur === 'spin') {
-      var aci = 180 * g * (a.yon === 'sol' ? -1 : 1);
-      anahtar(hareket(A, 4), A, x - dA, 0, true); anahtar(hareket(A, 4), A, x - kare(s), aci, true);
-      anahtar(hareket(A, 1), A, x - dA, 100, true); anahtar(hareket(A, 1), A, x - kare(s), 130, true);
-      anahtar(hareket(B, 4), B, x, -aci, true); anahtar(hareket(B, 4), B, x + dB, 0, true);
-      anahtar(hareket(B, 1), B, x, 130, true); anahtar(hareket(B, 1), B, x + dB, 100, true);
-    }
-    return { tur: tur, zaman: x, sure: d, klipler: [A.name, B.name] };
+  var A = n.A, B = n.B, f = kare(s);
+  var dA = Math.min(d, sn(A.end) - sn(A.start) - f), dB = Math.min(d, sn(B.end) - sn(B.start) - f);
+  var tarif = GECIS[tur];
+  if (tarif) {
+    var ayna = tarif.yon && (a.yon === 'sol' || a.yon === 'yukari') ? -1 : 1, guc = a.guc || 1, bul = a.bulaniklik || 'hareket', k = 0, sA = null, sB = null;
+    if (tarif.A) { sA = egriUygula(s, A, tarif.A, x - dA, x - f, ayna, guc, izNo, bul); k += sA.anahtar; }
+    if (tarif.B) { sB = egriUygula(s, B, tarif.B, x, x + dB, ayna, guc, izNo, bul); k += sB.anahtar; }
+    return { tur: tur, zaman: x, sure: d, anahtarKare: k, bulaniklik: (sA || sB).bulaniklik, klipler: [A.name, B.name] };
   }
   // Premiere'in hazır geçişi
-  var q = qeSekans(), qiz = q.getVideoTrackAt(izNo), hedef = null;
-  for (var i = 0; i < qiz.numItems; i++) {
-    var it = qiz.getItemAt(i);
-    if (it && it.type !== 'Empty' && Math.abs(sn(it.start) - x) < kare(s)) { hedef = it; break; }
-  }
+  var hedef = qeKlip(s, B, izNo);
   var tr = hazirGecis(tur);
-  if (!tr) throw new Error('Geçiş bulunamadı: ' + tur + '. gecisListesi komutuyla adları gör.');
+  if (!tr) throw new Error('Geçiş bulunamadı: ' + tur + '. gecis_listesi ile adları gör.');
   if (!hedef) throw new Error('QE klibi bulunamadı.');
   hedef.addTransition(tr, true, zamanKodu(s, d));
   return { tur: tur, zaman: x, sure: d, hazir: true };
@@ -339,7 +434,8 @@ var ESANLAM = {
   'dip to white': ['Dip to White', 'Beyaza Geçiş', 'Beyaza Erime'],
   'film dissolve': ['Film Dissolve', 'Film Erimesi', 'Film Çözülmesi'],
   'push': ['Push', 'İtme', 'İt'],
-  'flas': ['Dip to White', 'Beyaza Geçiş', 'Beyaza Erime']
+  'flas': ['Dip to White', 'Beyaza Geçiş', 'Beyaza Erime'],
+  'flas-siyah': ['Dip to Black', 'Siyaha Geçiş', 'Siyaha Erime']
 };
 
 function hazirGecis(ad) {
@@ -356,7 +452,9 @@ K.gecisListesi = function () {
   var l = [];
   try { l = qe.project.getVideoTransitionList(); } catch (e) {}
   var out = []; for (var i = 0; i < l.length; i++) out.push(String(l[i]));
-  return { ozel: ['zoom', 'whip', 'spin', 'kayma'], hazir: out };
+  var ozel = [];
+  for (var ad in GECIS) if (GECIS.hasOwnProperty(ad) && ad !== 'zoom-ici') ozel.push({ ad: ad, aciklama: GECIS[ad].not, yonlu: !!GECIS[ad].yon });
+  return { ozel: ozel, hazir: out };
 };
 
 K.isaret = function (a) {
@@ -392,6 +490,67 @@ K.altyaziEkle = function (a) {
   var bicim = typeof Sequence !== 'undefined' && Sequence.CAPTION_FORMAT_SUBTITLE !== undefined ? Sequence.CAPTION_FORMAT_SUBTITLE : 'Subtitle';
   s.createCaptionTrack(oge, a.bas || 0, bicim);
   return { altyazi: dosya.name };
+};
+
+// dosyayı projeye alır (zaten varsa tekrar almaz), proje öğesini döner
+function iceAl(yol) {
+  var dosya = new File(yol);
+  if (!dosya.exists) throw new Error('Dosya yok: ' + yol);
+  var kok = app.project.rootItem, i;
+  for (i = kok.children.numItems - 1; i >= 0; i--) if (kok.children[i].name === dosya.name) return kok.children[i];
+  app.project.importFiles([dosya.fsName], true, kok, false);
+  for (i = kok.children.numItems - 1; i >= 0; i--) if (kok.children[i].name === dosya.name) return kok.children[i];
+  throw new Error('Dosya projeye alınamadı: ' + dosya.name);
+}
+
+// grafik (şeffaf video) üst izlere yerleşir: verilen izden başlayıp o aralıkta boş olan ilk ize
+function bosIz(s, ilk, x, son) {
+  var y = kare(s) / 2;
+  for (var izNo = ilk; izNo < s.videoTracks.numTracks; izNo++) {
+    var iz = s.videoTracks[izNo], dolu = false, ks = klipler(iz);
+    if (kilitli(iz)) continue;
+    for (var j = 0; j < ks.length; j++) if (sn(ks[j].end) - y > x && sn(ks[j].start) + y < son) dolu = true;
+    if (!dolu) return izNo;
+  }
+  return -1;
+}
+
+K.grafikEkle = function (a) {
+  var s = sekans(), x = oturt(s, a.zaman || 0), son = x + (a.sure || 0), oge = iceAl(a.dosya), ilk = a.iz || 1;
+  var izNo = bosIz(s, ilk, x, son);
+  if (izNo < 0) {
+    // üstte yeni video izi aç
+    try { app.enableQE(); qeSekans().addTracks(1, s.videoTracks.numTracks, 0); } catch (e) {}
+    izNo = bosIz(s, ilk, x, son);
+  }
+  if (izNo < 0) throw new Error('Grafik için boş video izi yok (V' + (ilk + 1) + ' ve üstü dolu). Sekansa bir video izi ekleyip yeniden dene.');
+  s.videoTracks[izNo].overwriteClip(oge, zamanYap(x));
+  return { iz: 'V' + (izNo + 1), bas: x, son: son, dosya: oge.name };
+};
+
+var LUMETRI_AD = ['Lumetri Color', 'Lumetri Renk', 'Lumetri Rengi'];
+var LUMETRI_MATCH = 'AE.ADBE Lumetri';
+
+// aralıktaki kliplere Lumetri ekler ve ayarları yazar. a.ayar: { Saturation: 108, ... }, a.adlar: { Saturation: ['Saturation','Doygunluk'] }
+K.renk = function (a) {
+  var s = sekans(), izNo = a.iz || 0;
+  var bas = a.bas === undefined ? 0 : a.bas, son = a.son === undefined ? sn(s.end) + 1 : a.son;
+  var L = araliktakiler(s, bas, son, izNo);
+  if (!L.length) throw new Error('Bu aralıkta klip yok.');
+  var yazilan = {}, bulunamayan = {}, n = 0;
+  for (var i = 0; i < L.length; i++) {
+    var c = efektEkle(s, L[i], izNo, LUMETRI_MATCH, LUMETRI_AD);
+    if (!c) throw new Error('Lumetri Renk efekti eklenemedi.');
+    n++;
+    for (var k in a.ayar) {
+      if (!a.ayar.hasOwnProperty(k)) continue;
+      var p = ozellikAdla(c, a.adlar[k] || [k]);
+      if (!p) { bulunamayan[k] = 1; continue; }
+      try { if (p.isTimeVarying()) p.setTimeVarying(false); p.setValue(a.ayar[k], true); yazilan[k] = a.ayar[k]; } catch (e) { bulunamayan[k] = 1; }
+    }
+  }
+  var b = []; for (var kk in bulunamayan) if (bulunamayan.hasOwnProperty(kk)) b.push(kk);
+  return { klipSayisi: n, yazilan: yazilan, bulunamayan: b };
 };
 
 function cutloomCalistir(json) {

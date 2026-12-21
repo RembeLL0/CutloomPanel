@@ -9,6 +9,10 @@ import { z } from 'zod';
 import { kopruKur } from './kopru.js';
 import { srtYaz } from './ses.js';
 import { sekansSessizlikleri, sekansYazisi, satirlaraBol } from './sekans.js';
+import { grafikListesi, grafikUret } from './grafik.js';
+import { filtreListesi, lumetriAyar, lutYaz, LUMETRI_AD } from './renk.js';
+
+const GECIS_ADLARI = ['zoom', 'zoom-disi', 'whip', 'whip-dikey', 'kayma', 'kayma-dikey', 'spin', 'spin-zoom', 'yuvarlan', 'sarsinti', 'vurus', 'ziplama', 'elastik', 'glitch', 'karart', 'bulanik'];
 
 const KOK = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const STIL = path.join(KOK, 'stiller');
@@ -21,7 +25,8 @@ const TALIMAT = `Cutloom, Premiere Pro'daki açık sekansı düzenler. Kullanıc
 2. Düzenlemeden önce yedek otomatik alınır; kullanıcı beğenmezse yedege_don.
 3. Önce silme işleri (sessizlikleri_bul + araliklari_sil, yaziya_dok ile eee/tekrar temizliği), SONRA zoom, geçiş, işaret ve altyazı. Silme sonrası zamanlar kayar: yaziya_dok ve premiere_durum'u yeniden çağır (yazı önbellekte, hızlıdır).
 4. Kullanıcı bir stil söylerse stil_getir ile tarifini al ve adımlarını uygula.
-5. İş bitince ne yaptığını tek kısa paragrafta söyle. Her şey Premiere'de normal klip ve anahtar kare olarak durur; kullanıcı elle düzeltebilir.`;
+5. Kesimler bittikten sonra süsleme: geçiş (gecis_listesi), grafik (grafik_listesi: alt bant, başlık, vurgu kelimesi, ok, anket…), renk (renk_listesi). Abartma: kullanıcı istemedikçe birkaç saniyede bir değil, anlamlı yerlerde kullan.
+6. İş bitince ne yaptığını tek kısa paragrafta söyle. Her şey Premiere'de normal klip ve anahtar kare olarak durur; kullanıcı elle düzeltebilir.`;
 
 const server = new McpServer({ name: 'cutloom', version: '0.1.0' }, { instructions: TALIMAT });
 
@@ -111,19 +116,68 @@ arac('zoom', 'Zoom',
   (a) => kopru.gonder('zoom', { ...a, geriDon: a.geri_don }), { degistirir: true });
 
 arac('gecis', 'Geçiş',
-  'Kesim noktasına geçiş ekler. Kendi geçişlerimiz: zoom, whip, spin, kayma (anahtar kareyle, sonradan düzenlenebilir). Ayrıca Premiere hazır geçişleri: "cross dissolve", "dip to black", "dip to white", "film dissolve", "push" ya da gecis_listesi’ndeki bir ad. Zamanda kesim yoksa önce keser.',
+  `Kesim noktasına geçiş ekler. Kendi geçişlerimiz (anahtar kareyle, sonradan düzenlenebilir): ${GECIS_ADLARI.join(', ')}. ` +
+  'Hareketli geçişlerde gerçek hareket bulanıklığı için Dönüştür (Transform) efekti kullanılır (bulaniklik: "hareket"); "gauss" Gauss bulanıklığı, "yok" bulanıklıksız. ' +
+  'Ayrıca Premiere hazır geçişleri: "cross dissolve", "dip to black", "dip to white", "film dissolve", "push", "flas" ya da gecis_listesi’ndeki bir ad. Zamanda kesim yoksa önce keser.',
   {
     zaman: sn,
     tur: z.string().default('zoom'),
     sure: z.number().min(0.05).max(5).default(0.4),
-    yon: z.enum(['sol', 'sag']).default('sol'),
+    yon: z.enum(['sol', 'sag', 'yukari', 'asagi']).default('sag'),
     guc: z.number().min(0.2).max(3).default(1),
+    bulaniklik: z.enum(['hareket', 'gauss', 'yok']).default('hareket'),
     iz: z.number().int().min(0).default(0),
   },
   (a) => kopru.gonder('gecis', a), { degistirir: true });
 
-arac('gecis_listesi', 'Geçiş listesi', 'Kendi geçişlerimizi ve bu Premiere’deki hazır geçiş adlarını listeler.',
+arac('gecis_listesi', 'Geçiş listesi', 'Kendi geçişlerimizi (açıklamalarıyla) ve bu Premiere’deki hazır geçiş adlarını listeler.',
   {}, () => kopru.gonder('gecisListesi'));
+
+arac('grafik_listesi', 'Grafik listesi',
+  'Hazır grafik şablonlarını listeler: alt bant, başlık, vurgu kelimesi, etiket, ok, daire, abone düğmesi, anket, sayaç, ilerleme çubuğu, alıntı, sosyal hesap rozeti. Her birinin alanlarını ve varsayılan süresini verir.',
+  {}, async () => grafikListesi());
+
+arac('grafik_ekle', 'Grafik ekle',
+  'Şablondan animasyonlu grafik üretir (şeffaf arka planlı video) ve sekansta V2 ve üstündeki ilk boş ize koyar. Premiere’de normal klip olur; taşınabilir, kısaltılabilir. ' +
+  'x, y: ekranda konum (0-1 oran; ok, daire, etiket, vurgu için hedef nokta). renk: vurgu rengi (#rrggbb). metin2: alt yazı / unvan / anket seçenekleri ("A | B").',
+  {
+    sablon: z.string(),
+    zaman: sn,
+    metin: z.string().optional(),
+    metin2: z.string().optional(),
+    renk: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+    x: z.number().min(0).max(1).optional(),
+    y: z.number().min(0).max(1).optional(),
+    boyut: z.number().min(0.03).max(0.5).optional(),
+    sure: z.number().min(0.3).max(60).optional(),
+    iz: z.number().int().min(1).default(1),
+  },
+  async (a) => {
+    const d = await kopru.gonder('durum');
+    if (!d.sekans) throw new Error('Açık sekans yok.');
+    const { sablon, zaman, iz, ...p } = a;
+    kopru.bildir(`Grafik çiziliyor: ${sablon}`, 'adim');
+    const g = await grafikUret(sablon, p, { W: d.genislik, H: d.yukseklik, fps: d.kareHizi });
+    return { sablon, ...(await kopru.gonder('grafikEkle', { dosya: g.dosya, zaman, sure: g.sure, iz }, 60000)) };
+  }, { degistirir: true });
+
+arac('renk_listesi', 'Renk filtreleri', 'Hazır renk filtrelerini (görünümleri) listeler.', {}, async () => filtreListesi());
+
+arac('renk_uygula', 'Renk filtresi',
+  'Aralıktaki kliplere (verilmezse tüm sekans) Lumetri Renk ekleyip filtrenin ayarlarını yazar; ayarlar Lumetri panelinden elle değiştirilebilir. ' +
+  'guc 0-1 arası etkinin miktarı. Aynı görünümün .cube LUT dosyası da üretilir; kullanıcı isterse Lumetri > Yaratıcı > Görünüm’e yükleyebilir.',
+  {
+    filtre: z.string(),
+    bas: sn.optional(),
+    son: sn.optional(),
+    guc: z.number().min(0).max(1.5).default(1),
+    iz: z.number().int().min(0).default(0),
+  },
+  async (a) => {
+    const ayar = lumetriAyar(a.filtre, a.guc);
+    const r = await kopru.gonder('renk', { ayar, adlar: LUMETRI_AD, bas: a.bas, son: a.son, iz: a.iz });
+    return { filtre: a.filtre, ...r, lut: lutYaz(a.filtre, a.guc) };
+  }, { degistirir: true });
 
 arac('isaret_ekle', 'İşaret ekle', 'Sekansa işaret (marker) ekler; kesit, not ya da bölüm başı için.',
   { isaretler: z.array(z.object({ zaman: sn, son: sn.optional(), ad: z.string().optional(), not: z.string().optional(), renk: z.number().int().min(0).max(7).optional() })).min(1) },

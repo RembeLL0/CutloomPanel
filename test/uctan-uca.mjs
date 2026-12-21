@@ -2,6 +2,7 @@
 // Kullanım: node test/uctan-uca.mjs [konuşmalı-video]
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -118,14 +119,19 @@ adim(`yumuşak zoom 4–9 sn: ${parcalar.length} parçaya yayıldı, eğri 100�
 const kesim = s().v[0].ogeler[1].start.seconds;
 await cagir('gecis', { zaman: kesim, tur: 'zoom', sure: 0.3 });
 const A = s().v[0].ogeler.find((k) => Math.abs(k.end.seconds - kesim) < 0.02), B = s().v[0].ogeler.find((k) => Math.abs(k.start.seconds - kesim) < 0.02);
-assert.ok([...A.bilesen[1].properties[1].anahtarlar.values()].includes(160));
-assert.ok([...B.bilesen[1].properties[1].anahtarlar.values()].includes(160));
+const olcekTr = (k) => [...k.bilesen.find((c) => c.matchName === 'AE.ADBE Geometry2').properties[3].anahtarlar.values()];
+assert.ok(olcekTr(A).includes(160) && olcekTr(A)[0] === 100);
+assert.ok(olcekTr(B).includes(160) && olcekTr(B).at(-1) === 100);
 adim(`zoom geçişi ${kesim.toFixed(2)}. sn: önceki klip 100→160, sonraki 160→100`);
 
 await cagir('gecis', { zaman: 8, tur: 'whip', sure: 0.25, yon: 'sag' });
 const W = s().v[0].ogeler.find((k) => Math.abs(k.end.seconds - 8) < 0.02);
-assert.equal(JSON.stringify([...W.bilesen[1].properties[0].anahtarlar.values()].at(-1)), JSON.stringify([960 + 1920, 540]));
-adim('whip geçişi 8. sn (kesim yoktu, kendisi kesti)');
+const tr = W.bilesen.find((c) => c.matchName === 'AE.ADBE Geometry2');
+assert.ok(tr, 'Dönüştür efekti eklenmedi');
+assert.equal(JSON.stringify([...tr.properties[1].anahtarlar.values()].at(-1)), JSON.stringify([960 + 1920, 540]));
+assert.equal(tr.properties[9].deger, false);
+assert.equal(tr.properties[10].deger, 360);
+adim('whip geçişi 8. sn: kendisi kesti, Dönüştür efektiyle hareket bulanıklığı (deklanşör 360°)');
 
 await cagir('gecis', { zaman: 10, tur: 'spin' });
 await cagir('gecis', { zaman: 12, tur: 'cross dissolve', sure: 0.5 });
@@ -136,6 +142,48 @@ adim('spin ve Premiere hazır geçişi (Cross Dissolve)');
 const yanlis = await istemci.callTool({ name: 'gecis', arguments: { zaman: 14, tur: 'olmayan geçiş' } });
 assert.ok(yanlis.isError && /gecisListesi|bulunamadı/.test(yanlis.content[0].text));
 adim('bilinmeyen geçişte anlaşılır hata');
+
+// geçiş kütüphanesinin tamamı, ayrı bir sekansta
+const liste = await cagir('gecis_listesi');
+assert.ok(liste.ozel.length >= 16, 'geçiş sayısı ' + liste.ozel.length);
+{
+  const Q = sahteOrtam({ dosya: ornek, sure: 40, fps: 30 });
+  let t = 2;
+  for (const g of liste.ozel) {
+    for (const bul of ['hareket', 'gauss']) {
+      const o = JSON.parse(Q.calistir(JSON.stringify({ islem: 'gecis', arg: { zaman: t, tur: g.ad, sure: 0.4, bulaniklik: bul } })));
+      assert.ok(o.ok, `${g.ad}: ${o.hata}`);
+      assert.ok(o.sonuc.anahtarKare > 0, `${g.ad} anahtar kare koymadı`);
+      t += 1;
+    }
+  }
+  const gauss = Q.proje.aktif.v[0].ogeler.some((k) => k.bilesen.some((c) => c.matchName === 'AE.ADBE Gaussian Blur 2' && c.properties[0].anahtarlar.size));
+  assert.ok(gauss, 'gauss bulanıklığı anahtar karesi yok');
+}
+adim(`${liste.ozel.length} kendi geçişimizin hepsi iki bulanıklık türüyle çalışıyor`);
+
+// grafik: şablondan şeffaf video üret, V2'ye koy
+const grafikler = await cagir('grafik_listesi');
+assert.ok(grafikler.length >= 12);
+const g1 = await cagir('grafik_ekle', { sablon: 'alt-bant', zaman: 1, metin: 'Ahmet Yılmaz', metin2: 'Konuk' });
+const g2 = await cagir('grafik_ekle', { sablon: 'vurgu', zaman: 1.5, metin: 'harika' });
+assert.equal(g1.iz, 'V2');
+assert.equal(g2.iz, 'V3', 'üst üste gelen grafik bir üst ize gitmeli');
+const gk = s().v[1].ogeler[0];
+assert.ok(gk.grafik && /\.mov$/.test(gk.dosya) && Math.abs(gk.end.seconds - gk.start.seconds - 4) < 0.05);
+const bilgi = spawnSync(ffmpeg, ['-i', gk.dosya], { encoding: 'utf8' }).stderr;
+assert.ok(/prores.*4444/i.test(bilgi) && /yuva444p/.test(bilgi), 'grafik alfa kanallı ProRes 4444 değil');
+adim(`${grafikler.length} grafik şablonu; alt bant V2'de, çakışan vurgu V3'te (alfa kanallı ProRes 4444)`);
+
+// renk filtresi: Lumetri + .cube
+const filtreler = await cagir('renk_listesi');
+const rk = await cagir('renk_uygula', { filtre: 'sinematik', bas: 0, son: 5 });
+assert.ok(rk.klipSayisi >= 1 && rk.bulunamayan.length === 0 && rk.yazilan.Contrast === 18);
+const lum = s().v[0].ogeler[0].bilesen.find((c) => c.matchName === 'AE.ADBE Lumetri');
+assert.equal(lum.properties.find((x) => x.displayName === 'Saturation').deger, 108);
+const cube = fs.readFileSync(rk.lut, 'utf8').trim().split('\n');
+assert.ok(cube.includes('LUT_3D_SIZE 33') && cube.length === 4 + 33 ** 3);
+adim(`${filtreler.length} renk filtresi; sinematik ${rk.klipSayisi} klibe Lumetri ile yazıldı, .cube üretildi`);
 
 // işaret, altyazı, stil
 await cagir('isaret_ekle', { isaretler: [{ zaman: 2, ad: 'Kesit başı', renk: 1 }, { zaman: 9, ad: 'Kesit sonu' }] });
