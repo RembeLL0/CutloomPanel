@@ -1,0 +1,13 @@
+{
+  "ad": "reels-hizli",
+  "baslik": "Reels / Shorts hızlı kurgu",
+  "aciklama": "Dikey kısa video için sert ve hızlı tempo.",
+  "adimlar": [
+    "Sessizlikleri sil: esik_db -35, min_sure 0.25, pay 0.06.",
+    "Yazıya dök; 0.3 sn üstü boşlukları ve tekrarları sil.",
+    "İlk 3 saniye: ani zoom 125 (açılış vurgusu).",
+    "Her 2-4 saniyede bir ani zoom; ölçek 100 ve 118 arasında dönüşümlü.",
+    "Konu değişimlerinde whip geçişi, süre 0.25, yön dönüşümlü.",
+    "Altyazı: satır başına 2-3 kelime."
+  ]
+}

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Cutloom</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <header>
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="7" fill="#18181b"/>
+      <rect x="4" y="9.6" width="24" height="4.4" fill="#e4e4e7"/>
+      <rect x="4" y="18" width="24" height="4.4" fill="#e4e4e7"/>
+      <rect x="9.6" y="4" width="4.4" height="24" fill="#f5a524"/>
+      <rect x="18" y="4" width="4.4" height="24" fill="#f5a524"/>
+    </svg>
+    <b>Cutloom</b>
+    <span id="durum" class="durum kapali"><i></i><span>Claude bekleniyor</span></span>
+  </header>
+
+  <section id="bos">
+    <p>Claude’a ne istediğini yaz ya da söyle. Kurgu bu sekansa gelir.</p>
+    <ul>
+      <li>“Sessizlikleri ve eee’leri kes.”</li>
+      <li>“YouTube kesiti stilinde kurgula.”</li>
+      <li>“Her konu değişiminde zoom geçişi koy.”</li>
+      <li>“Altyazı ekle, satırda 3 kelime olsun.”</li>
+    </ul>
+  </section>
+
+  <section id="etkinlik" hidden></section>
+
+  <footer>
+    <button id="geri" title="Claude’un başlamadan önce aldığı yedeği açar">Yedeğe dön</button>
+    <span id="sekans"></span>
+  </footer>
+  <script src="panel.js"></script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+// Uçtan uca test: gerçek MCP sunucusu + gerçek panel protokolü + sahte Premiere.
+// Kullanım: node test/uctan-uca.mjs [konuşmalı-video]
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import ffmpeg from 'ffmpeg-static';
+import WebSocket from 'ws';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { sahteOrtam } from './sahte-premiere.mjs';
+
+const KOK = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const PORT = '47199';
+const kaynak = process.argv[2] || 'C:/AI/denemeler/test/konusma.mp4';
+
+// konuşma + 1.5 sn sessizlik + konuşma
+const ornek = path.join(os.tmpdir(), 'cutloom-test.wav');
+const f = spawnSync(ffmpeg, ['-y', '-v', 'error', '-i', kaynak, '-filter_complex', '[0:a]apad=pad_dur=1.5[a];[a][0:a]concat=n=2:v=0:a=1[o]', '-map', '[o]', '-ac', '1', '-ar', '48000', ornek]);
+assert.equal(f.status, 0, String(f.stderr));
+const sure = Number(spawnSync(ffmpeg, ['-i', ornek, '-f', 'null', '-'], { encoding: 'utf8' }).stderr.match(/time=(\d+):(\d+):([\d.]+)/g).pop().replace('time=', '').split(':').reduce((t, x) => t * 60 + Number(x), 0));
+const sureKare = Math.floor(sure * 25) / 25;
+
+const P = sahteOrtam({ dosya: ornek, sure: sureKare });
+const s = () => P.proje.aktif;
+
+let gecen = 0;
+const r3 = (x) => Math.round(x * 1000) / 1000;
+const adim = (ad) => { gecen++; console.log(`✓ ${ad}`); };
+
+// sunucuyu Claude gibi başlat
+const istemci = new Client({ name: 'test', version: '1' });
+await istemci.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(KOK, 'sunucu/index.js')], env: { ...process.env, CUTLOOM_PORT: PORT }, stderr: 'pipe' }));
+const cagir = async (ad, arg = {}) => {
+  const r = await istemci.callTool({ name: ad, arguments: arg });
+  const t = r.content[0].text;
+  if (r.isError) throw new Error(`${ad}: ${t}`);
+  try { return JSON.parse(t); } catch { return t; }
+};
+
+// panel yokken anlaşılır hata
+const yok = await istemci.callTool({ name: 'premiere_durum', arguments: {} });
+assert.ok(yok.isError && /panel/i.test(yok.content[0].text));
+adim('panel bağlı değilken anlaşılır hata');
+
+// paneli bağla (panel.js ile aynı protokol)
+const kayitlar = [];
+const ws = new WebSocket(`ws://127.0.0.1:${PORT}`);
+await new Promise((ok, no) => { ws.on('open', ok); ws.on('error', no); });
+ws.send(JSON.stringify({ tip: 'merhaba', bilgi: P.surum() }));
+ws.on('message', (v) => {
+  const g = JSON.parse(v);
+  if (g.tip === 'kayit') { kayitlar.push(g); return; }
+  const o = JSON.parse(P.calistir(JSON.stringify({ islem: g.islem, arg: g.arg })));
+  o.id = g.id;
+  ws.send(JSON.stringify(o));
+});
+
+// tarayıcıdaki bir sitenin bağlanamaması
+const kotu = new WebSocket(`ws://127.0.0.1:${PORT}`, { origin: 'https://kotu-site.example' });
+await new Promise((ok) => { kotu.on('error', ok); kotu.on('unexpected-response', ok); kotu.on('open', () => { throw new Error('site bağlanabildi'); }); });
+adim('tarayıcıdaki sitelerin bağlanması engelli');
+
+const araclar = (await istemci.listTools()).tools.map((t) => t.name);
+for (const a of ['premiere_durum', 'sessizlikleri_bul', 'yaziya_dok', 'araliklari_sil', 'zoom', 'gecis', 'altyazi_ekle', 'stil_getir', 'yedege_don']) assert.ok(araclar.includes(a), a);
+adim(`${araclar.length} araç tanımlı`);
+
+const d0 = await cagir('premiere_durum');
+assert.equal(d0.sekans, 'Röportaj');
+assert.equal(d0.izler.find((i) => i.iz === 'V1').klipler.length, 1);
+adim('sekans okundu');
+
+// sessizlik
+const ss = await cagir('sessizlikleri_bul', { min_sure: 0.6 });
+const buyuk = ss.araliklar.find((a) => a.son - a.bas > 1);
+assert.ok(buyuk, 'eklenen 1.5 sn sessizlik bulunamadı: ' + JSON.stringify(ss.araliklar));
+adim(`sessizlik bulundu: ${buyuk.bas}–${buyuk.son} sn (${ss.araliklar.length} aralık)`);
+
+const once = s().end.seconds;
+const sil = await cagir('sessizlikleri_bul', { min_sure: 0.6, sil: true });
+assert.ok(sil.silindi.kisalanSure > 1);
+assert.ok(P.proje.sekanslar.some((q) => q.name.includes('· yedek')), 'yedek alınmadı');
+const sinir = (iz) => iz.ogeler.map((k) => [k.start.seconds, k.end.seconds, k.inPoint.seconds].map((x) => x.toFixed(3)).join('/')).join(' ');
+assert.equal(sinir(s().v[0]), sinir(s().a[0]), 'görüntü ve ses kaydı');
+assert.ok(Math.abs(once - s().end.seconds - sil.silindi.kisalanSure) < 0.05);
+for (let i = 1; i < s().v[0].ogeler.length; i++) assert.ok(Math.abs(s().v[0].ogeler[i].start.seconds - s().v[0].ogeler[i - 1].end.seconds) < 0.001, 'boşluk kaldı');
+adim(`sessizlik silindi: ${once.toFixed(2)} → ${s().end.seconds.toFixed(2)} sn, ses-görüntü senkron, önce yedek alındı`);
+
+// yazıya dökme (silme sonrası sekans zamanıyla)
+const y = await cagir('yaziya_dok');
+assert.ok(y.kelimeler.length > 5, 'kelime yok');
+const tum = (await import('../sunucu/ses.js')).yaziyaDok(ornek);
+assert.equal(y.kelimeler.length, (await tum).kelimeler.length, 'silme sonrası kelime kayboldu');
+assert.ok(y.kelimeler.every((w, i) => i === 0 || w.bas >= y.kelimeler[i - 1].bas));
+assert.ok(y.kelimeler.at(-1).son <= s().end.seconds + 0.1, 'kelime sekans dışında');
+adim(`yazıya döküldü: ${y.kelimeler.length} kelime — “${y.metin.slice(0, 60)}…”`);
+
+// zoomlar
+const z1 = await cagir('zoom', { bas: 1, son: 3, olcek: 118, tur: 'ani' });
+const kz = s().v[0].ogeler.find((k) => Math.abs(k.start.seconds - 1) < 0.02);
+assert.ok(kz, 'ani zoom için kesim yok');
+assert.equal(kz.bilesen[1].properties[1].deger, 118);
+assert.equal(s().v[0].ogeler.find((k) => Math.abs(k.end.seconds - 1) < 0.02).bilesen[1].properties[1].deger, 100);
+adim(`ani zoom: 1–3 sn ölçek ${z1.olcek}, öncesi 100`);
+
+await cagir('zoom', { bas: 4, son: 9, olcek: 125, tur: 'yumusak', gecis: 0.5 });
+const parcalar = s().v[0].ogeler.filter((k) => k.end.seconds > 4.01 && k.start.seconds < 8.99);
+assert.ok(parcalar.length > 1, 'aralık tek klipte kaldı, çok parçalı test edilemedi');
+const egri = parcalar.flatMap((k) => [...k.bilesen[1].properties[1].anahtarlar].map(([t, v]) => [r3(k.start.seconds + t - k.inPoint.seconds), v]));
+assert.deepEqual(egri[0], [4, 100]);
+assert.deepEqual(egri.at(-1), [9, 100]);
+assert.ok(egri.some(([t, v]) => Math.abs(t - 4.5) < 0.01 && v === 125) && egri.some(([t, v]) => Math.abs(t - 8.5) < 0.01 && v === 125));
+assert.ok(egri.every(([, v]) => v >= 100 && v <= 125));
+adim(`yumuşak zoom 4–9 sn: ${parcalar.length} parçaya yayıldı, eğri 100→125→125→100 kesintisiz`);
+
+// geçişler
+const kesim = s().v[0].ogeler[1].start.seconds;
+await cagir('gecis', { zaman: kesim, tur: 'zoom', sure: 0.3 });
+const A = s().v[0].ogeler.find((k) => Math.abs(k.end.seconds - kesim) < 0.02), B = s().v[0].ogeler.find((k) => Math.abs(k.start.seconds - kesim) < 0.02);
+assert.ok([...A.bilesen[1].properties[1].anahtarlar.values()].includes(160));
+assert.ok([...B.bilesen[1].properties[1].anahtarlar.values()].includes(160));
+adim(`zoom geçişi ${kesim.toFixed(2)}. sn: önceki klip 100→160, sonraki 160→100`);
+
+await cagir('gecis', { zaman: 8, tur: 'whip', sure: 0.25, yon: 'sag' });
+const W = s().v[0].ogeler.find((k) => Math.abs(k.end.seconds - 8) < 0.02);
+assert.equal(JSON.stringify([...W.bilesen[1].properties[0].anahtarlar.values()].at(-1)), JSON.stringify([960 + 1920, 540]));
+adim('whip geçişi 8. sn (kesim yoktu, kendisi kesti)');
+
+await cagir('gecis', { zaman: 10, tur: 'spin' });
+await cagir('gecis', { zaman: 12, tur: 'cross dissolve', sure: 0.5 });
+const cd = s().v[0].ogeler.find((k) => Math.abs(k.start.seconds - 12) < 0.02);
+assert.equal(cd.gecisler[0].ad, 'Cross Dissolve');
+adim('spin ve Premiere hazır geçişi (Cross Dissolve)');
+
+const yanlis = await istemci.callTool({ name: 'gecis', arguments: { zaman: 14, tur: 'olmayan geçiş' } });
+assert.ok(yanlis.isError && /gecisListesi|bulunamadı/.test(yanlis.content[0].text));
+adim('bilinmeyen geçişte anlaşılır hata');
+
+// işaret, altyazı, stil
+await cagir('isaret_ekle', { isaretler: [{ zaman: 2, ad: 'Kesit başı', renk: 1 }, { zaman: 9, ad: 'Kesit sonu' }] });
+assert.equal(s().isaretListe.length, 2);
+const alt = await cagir('altyazi_ekle', { en_cok_kelime: 3 });
+assert.ok(alt.satir > 2 && s().altyazilar.length === 1);
+adim(`işaretler ve ${alt.satir} satırlık altyazı izi`);
+
+const stiller = await cagir('stil_listesi');
+assert.ok(stiller.length >= 4);
+const tarif = await cagir('stil_getir', { ad: 'youtube-kesit' });
+assert.ok(tarif.adimlar.length > 3);
+adim(`stiller: ${stiller.map((x) => x.ad).join(', ')}`);
+
+// yedeğe dönüş: düzenlenmemiş hali açılmalı
+const duzenli = s().name;
+await cagir('yedege_don');
+assert.notEqual(s().name, duzenli);
+assert.equal(s().v[0].ogeler.length, 1);
+adim(`yedeğe dönüldü: “${s().name}” (tek parça, düzenlenmemiş)`);
+
+assert.ok(kayitlar.some((k) => k.tur === 'yedek') && kayitlar.some((k) => k.tur === 'adim'));
+adim(`panel etkinlik kartına ${kayitlar.length} satır gitti`);
+
+ws.close();
+await istemci.close();
+console.log(`\nHepsi geçti (${gecen} kontrol).`);
+process.exit(0);

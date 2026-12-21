@@ -1,0 +1,11 @@
+{
+  "ad": "belgesel-sakin",
+  "baslik": "Belgesel / sakin anlatım",
+  "aciklama": "Yavaş, sinematik ve nefes alan kurgu.",
+  "adimlar": [
+    "Sessizlikleri sil: esik_db -42, min_sure 1.0, pay 0.30.",
+    "Her klipte baştan sona yumuşak zoom, ölçek 108, geri_don false (yavaş yaklaşma).",
+    "Klip aralarında Cross Dissolve, süre 0.8.",
+    "Altyazı istenirse satır başına 6 kelime."
+  ]
+}

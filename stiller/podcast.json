@@ -1,0 +1,12 @@
+{
+  "ad": "podcast",
+  "baslik": "Podcast",
+  "aciklama": "Doğal akışı bozmadan uzun duraklamaları temizler.",
+  "adimlar": [
+    "Sessizlikleri sil: esik_db -40, min_sure 0.8, pay 0.20.",
+    "Yazıya dök; yalnızca 0.8 sn üstü boşlukları sil, tekrarları bırak.",
+    "Zoom sadece soru-cevap geçişlerinde: ani zoom 100 ve 110 dönüşümlü.",
+    "Geçiş ekleme.",
+    "Önemli anlara işaret koy (isaret_ekle) ki sonradan kesit çıkarılabilsin."
+  ]
+}

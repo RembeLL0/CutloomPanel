@@ -1,0 +1,24 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #1d1d1f; color: #d4d4d8; font: 12px/1.45 "Segoe UI", system-ui, sans-serif; display: flex; flex-direction: column; height: 100vh; }
+header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #2c2c30; }
+.logo { width: 18px; height: 18px; }
+header b { font-size: 13px; color: #f4f4f5; font-weight: 600; }
+.durum { margin-left: auto; display: flex; align-items: center; gap: 6px; color: #a1a1aa; font-size: 11px; }
+.durum i { width: 7px; height: 7px; border-radius: 50%; background: #52525b; }
+.durum.acik i { background: #4ade80; }
+.durum.calisiyor i { background: #f5a524; animation: nabiz 1s infinite; }
+@keyframes nabiz { 50% { opacity: .35; } }
+section { flex: 1; overflow: auto; padding: 12px; }
+#bos p { margin: 0 0 8px; color: #a1a1aa; }
+#bos ul { margin: 0; padding: 0; list-style: none; }
+#bos li { padding: 6px 8px; margin-bottom: 4px; border: 1px solid #2c2c30; border-radius: 4px; color: #d4d4d8; }
+.satir { display: flex; gap: 8px; padding: 5px 0; border-bottom: 1px solid #26262a; }
+.satir time { color: #71717a; font-variant-numeric: tabular-nums; flex: none; }
+.satir.adim span::before { content: "▸ "; color: #f5a524; }
+.satir.hata span { color: #f87171; }
+.satir.yedek span { color: #a1a1aa; }
+.satir.tamam span::before { content: "✓ "; color: #4ade80; }
+footer { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid #2c2c30; }
+button { background: #2a2a2e; color: #e4e4e7; border: 1px solid #3a3a3f; border-radius: 4px; padding: 5px 10px; font: inherit; cursor: pointer; }
+button:hover { background: #333338; }
+#sekans { margin-left: auto; color: #71717a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

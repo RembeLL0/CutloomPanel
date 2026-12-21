@@ -1,0 +1,13 @@
+{
+  "ad": "youtube-kesit",
+  "baslik": "YouTube kesiti",
+  "aciklama": "Konuşmalı uzun videodan akıcı, temposu yüksek YouTube kesiti.",
+  "adimlar": [
+    "Sessizlikleri sil: esik_db -38, min_sure 0.35, pay 0.10.",
+    "Sekansı yeniden yazıya dök; 0.4 sn üstü kelime arası boşlukları (eee, nefes) sil. Aynı cümle tekrarlanmışsa sondaki söyleyişi bırak, öncekileri sil.",
+    "Her 6-10 saniyede bir, yeni cümlenin başında ani zoom yap; ölçeği 100 ile 112 arasında dönüşümlü kullan.",
+    "Vurgulu kelimelerde (sayılar, şaşırtıcı ifadeler) 1-2 sn yumuşak zoom, ölçek 120.",
+    "Konu değiştiği yerlerde zoom geçişi, süre 0.35.",
+    "İstenirse altyazı: satır başına en çok 4 kelime."
+  ]
+}
