@@ -35,12 +35,26 @@ function jsxTablosu(ad) {
 }
 const gecisTarifleri = () => jsxTablosu('GECIS');
 
+// Claude masaüstü uygulamasının içindeki Claude Code (en yeni sürüm önce)
+function gomuluClaude() {
+  const kok = process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Claude-Data');
+  if (!kok || !fs.existsSync(kok)) return [];
+  const l = [];
+  const oku = (d) => { try { return fs.readdirSync(d); } catch { return []; } };
+  for (const a of oku(kok)) for (const s of oku(path.join(kok, a, 'claude-code'))) for (const h of oku(path.join(kok, a, 'claude-code', s))) {
+    const f = path.join(kok, a, 'claude-code', s, h, 'claude.exe');
+    if (fs.existsSync(f)) l.push({ f, t: fs.statSync(f).mtimeMs });
+  }
+  return l.sort((x, y) => y.t - x.t).map((x) => x.f);
+}
+
 export function claudeBul() {
   const aday = [process.env.CUTLOOM_CLAUDE, ayarOku().claude].filter(Boolean);
   const w = spawnSync(process.platform === 'win32' ? 'where' : 'which', ['claude'], { encoding: 'utf8', windowsHide: true });
   if (w.status === 0) aday.push(...w.stdout.split(/\r?\n/).filter(Boolean));
   aday.push(path.join(os.homedir(), '.local', 'bin', process.platform === 'win32' ? 'claude.exe' : 'claude'));
   if (process.env.APPDATA) aday.push(path.join(process.env.APPDATA, 'npm', 'claude.cmd'));
+  aday.push(...gomuluClaude());
   // Windows'ta uzantısız "claude" betiği çalışmaz
   return aday.find((a) => fs.existsSync(a) && (process.platform !== 'win32' || /\.(exe|cmd|bat)$/i.test(a))) || null;
 }
