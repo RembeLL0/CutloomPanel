@@ -8,12 +8,14 @@ kesimler ve anahtar kareler olarak durur, son dokunuşu sen yaparsın.
 Solda menüler, ortada önizlemeli kartlar. Claude'a hiç yazmadan da elle kullanılır:
 
 - **Asistan:** konuşarak ya da yazarak kurgu. Mikrofona söylenen istek bilgisayarda yazıya dökülür, Claude Code yapar, sonucu sesli okur. Bağlantı durumu, zaman kodu ve küçük zaman çizelgesi (tıklanınca oynatma kafası oraya gider).
-- **Ana:** sessizlik kesme (eşik ayarlı), eee silme, zoom, oynatma kafasında kes / işaret, yedek.
+- **Ana:** sessizlik kesme (eşik ayarlı), eee silme, zoom, hız (yavaş çekim, hızlı, geri oynatma), çoklu ekran, podcast kamerası, oynatma kafasında kes / işaret, yedek.
 - **Geçiş:** Kamera, Işık, Film, Şekil, Flaş, Glitch ve Premiere sekmeleri; üstüne gelince önizleme oynar. Güç, süre, yön, renk, ses ve hareket bulanıklığı ayarı.
 - **Metin:** başlıklar, grafikler ve altyazı; yazıyı yaz, karta tıkla.
-- **Sound Lab:** ses efektleri (dinle / ekle), müziği kısma, ses eşitleme, ritim ve sahne algılama.
+- **Sound Lab:** seslendirme, ses karakteri (telefon, telsiz, su altı, megafon), ses efektleri (dinle / ekle), müziği kısma, ses eşitleme, ritim ve sahne algılama.
 - **Renk:** filtreler kendi karenle önizlenir; tüm sekansa ya da tek klibe.
 - **Sarsıntı:** hazır sarsıntılar, isteğe bağlı impact sesi.
+- **Arka plan:** 6 hareketli arka plan, 8 renk paleti; TikTok / Reels / Shorts / YouTube güvenli alan kılavuzu.
+- **Yayın:** videodan kapak (1280×720), kareyi PNG kaydetme, dikey / kare / 4:5 kopya, YouTube zaman damgaları.
 - **Ayarlar:** vurgu rengi, asistan sesi, kayıt.
 
 Claude açık değilken düğmeler için panel Cutloom servisini kendisi başlatır.
@@ -29,6 +31,13 @@ Claude açık değilken düğmeler için panel Cutloom servisini kendisi başlat
 - **Renk filtreleri (10):** sinematik, sıcak, soğuk, canlı, soluk, siyah-beyaz, gece, retro, pastel, dram. Lumetri Renk ayarı olarak yazılır; aynı görünümün .cube LUT dosyası da üretilir.
 - **Altyazı:** konuşmadan otomatik; Premiere altyazı izi ya da animasyonlu viral altyazı (karaoke: söylenen kelime yanar; yığın: büyük harf, kelime renkli vurguyla).
 - **Ses:** 10 ses efekti (whoosh, impact, riser, pop, tık, ding, glitch, flaş…; ffmpeg ile üretilir), konuşmada müziği kısma, ses eşitleme (-14 LUFS vb.), müzik vuruşlarına işaret ya da kesim.
+- **Seslendirme:** metni bilgisayarın Türkçe sesiyle okur ve sekansa koyar (internet gerekmez).
+- **Ses karakteri:** konuşmaya telefon, telsiz, su altı ya da megafon sesi.
+- **Hız:** yavaş çekim, hızlandırma, geri oynatma.
+- **Çoklu ekran ve podcast:** iki çekimi yan yana / üst alta / köşede; çok kameralı podcast'te konuşanın kamerası.
+- **Format:** sekansın dikey (9:16), kare (1:1) ya da 4:5 kopyası.
+- **Kapak ve bölümler:** videodan YouTube kapağı, kare PNG, işaretlerden zaman damgaları (masaüstü/Cutloom klasörüne).
+- **Arka planlar ve güvenli alan:** hareketli arka planlar; platform arayüzünün kapladığı yeri gösteren kılavuz.
 - **Sarsıntı ve sahne algılama:** istenen anda vuruşlu sarsıntı; çekim değişimlerinde işaret ya da kesim.
 - **İşaretler:** kesit ve bölüm başlarına marker.
 - **Stiller:** YouTube kesiti, Reels/Shorts, podcast, belgesel.

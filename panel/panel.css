@@ -139,3 +139,6 @@ footer.calisiyor i { background: var(--vurgu); animation: nabiz 1s infinite; }
 .renk-secim button { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
 .renk-secim button.secili { border-color: var(--yazi); }
 .bos-not { color: var(--soluk); padding: 20px 4px; text-align: center; }
+textarea { width: 100%; box-sizing: border-box; background: var(--zemin, #111); color: var(--yazi); border: 1px solid var(--cizgi); border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 12px; resize: vertical; user-select: text; outline: none; }
+.renk-secim.palet button { width: 34px; height: 18px; border-radius: 4px; }
+.renk-secim.palet button.secili { border-color: var(--yazi); }

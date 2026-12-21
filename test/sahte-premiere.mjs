@@ -95,6 +95,7 @@ class Sekans {
   get audioTracks() { const d = [...this.a]; d.numTracks = this.a.length; return d; }
   get end() { return new Time(Math.max(0, ...[...this.v, ...this.a].flatMap((i) => i.ogeler.map((k) => k.end.seconds)))); }
   getSettings() { return { videoFrameRate: new Time(1 / this.fps), videoDisplayFormat: 101, videoFrameWidth: this.W, videoFrameHeight: this.H }; }
+  setSettings(st) { this.W = st.videoFrameWidth; this.H = st.videoFrameHeight; }
   getPlayerPosition() { return new Time(this.oynatma); }
   setPlayerPosition(ticks) { this.oynatma = Number(ticks) / TICK; }
   clone() {
@@ -152,12 +153,17 @@ export function sahteOrtam({ dosya, sure, fps = 25, W = 1920, H = 1080 }) {
     getItemAt(i) {
       const k = iz.ogeler[i];
       return k && { type: 'Clip', start: k.start, end: k.end, addTransition(t, basta, sure) { k.gecisler.push({ ad: t.name, basta, sure }); },
-        addVideoEffect(ef) { if (!ef || !EFEKTLER[ef.name]) throw new Error('efekt yok'); k.bilesen.push(EFEKTLER[ef.name](iz.sekans.W, iz.sekans.H)); } };
+        addVideoEffect(ef) { if (!ef || !EFEKTLER[ef.name]) throw new Error('efekt yok'); k.bilesen.push(EFEKTLER[ef.name](iz.sekans.W, iz.sekans.H)); },
+        setSpeed(oran, _, ters, kaydir) {
+          const eski = k.end.seconds - k.start.seconds, yeni = r(eski / oran), fark = yeni - eski;
+          k.hiz = oran; k.ters = ters; k.end.seconds = r(k.start.seconds + yeni);
+          if (kaydir) for (const o of iz.ogeler) if (o !== k && o.start.seconds >= k.start.seconds + eski - 1e-6) { o.start.seconds = r(o.start.seconds + fark); o.end.seconds = r(o.end.seconds + fark); }
+        } };
     },
   });
   const qe = {
     project: {
-      getActiveSequence: () => ({ addTracks(nv, vi, na = 0) { for (let i = 0; i < nv; i++) proje.aktif.v.push(new Iz(proje.aktif, true)); for (let i = 0; i < na; i++) proje.aktif.a.push(new Iz(proje.aktif, false)); }, getVideoTrackAt: (i) => proje.aktif.v[i] && qeIz(proje.aktif.v[i]), getAudioTrackAt: (i) => proje.aktif.a[i] && qeIz(proje.aktif.a[i]) }),
+      getActiveSequence: () => ({ CTI: { get timecode() { return Math.round(proje.aktif.oynatma * proje.aktif.fps) + 'f'; } }, exportFramePNG() { /* sahte ortam kare çizemez */ }, addTracks(nv, vi, na = 0) { for (let i = 0; i < nv; i++) proje.aktif.v.push(new Iz(proje.aktif, true)); for (let i = 0; i < na; i++) proje.aktif.a.push(new Iz(proje.aktif, false)); }, getVideoTrackAt: (i) => proje.aktif.v[i] && qeIz(proje.aktif.v[i]), getAudioTrackAt: (i) => proje.aktif.a[i] && qeIz(proje.aktif.a[i]) }),
       getVideoTransitionByName: (ad) => (GECISLER.includes(ad) ? { name: ad } : null),
       getVideoTransitionList: () => GECISLER,
       getVideoEffectByName: (ad) => (EFEKTLER[ad] ? { name: ad } : null),

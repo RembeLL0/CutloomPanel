@@ -21,7 +21,7 @@ const ayarOku = () => { try { return JSON.parse(fs.readFileSync(AYAR, 'utf8').re
 // sablonlar.js'i panelde <script> ile yüklenebilir hale getirir
 function sablonBetigi() {
   const k = fs.readFileSync(path.join(KOK, 'sunucu/sablonlar.js'), 'utf8').replace(/^export /gm, '');
-  return `(function(){${k}\nwindow.CutloomSablon={SABLONLAR:SABLONLAR,KATMAN_GECISLERI:KATMAN_GECISLERI,svgCiz:svgCiz,VARSAYILAN_RENK:VARSAYILAN_RENK};})();`;
+  return `(function(){${k}\nwindow.CutloomSablon={SABLONLAR:SABLONLAR,KATMAN_GECISLERI:KATMAN_GECISLERI,svgCiz:svgCiz,VARSAYILAN_RENK:VARSAYILAN_RENK,PALETLER:PALETLER,ARKAPLANLAR:ARKAPLANLAR,KILAVUZ_PLATFORM:KILAVUZ_PLATFORM};})();`;
 }
 
 // kamera geçişi tarifleri komut dosyasından (önizleme aynı eğrileri çizer)

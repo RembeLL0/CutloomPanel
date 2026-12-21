@@ -250,6 +250,48 @@ const tarif = await cagir('stil_getir', { ad: 'youtube-kesit' });
 assert.ok(tarif.adimlar.length > 3);
 adim(`stiller: ${stiller.map((x) => x.ad).join(', ')}`);
 
+// seslendirme + ses karakteri (Windows sesi varsa)
+if (process.platform === 'win32') {
+  const sl = await cagir('seslendir', { metin: 'Deneme bir iki üç.', zaman: 30 });
+  assert.ok(/^A\d/.test(sl.iz), JSON.stringify(sl));
+  const sk = await cagir('ses_karakteri', { bas: 4, son: 6, efekt: 'telsiz' });
+  assert.ok(sk.efekt === 'telsiz' && /^A\d/.test(sk.iz), JSON.stringify(sk));
+  adim(`seslendirme ${sl.iz}, telsiz sesi ${sk.iz}`);
+}
+
+// zaman damgaları
+const zd = await cagir('zaman_damgalari');
+assert.ok(zd.metin.startsWith('0:00 '), zd.metin);
+adim(`zaman damgaları: ${zd.bolum} bölüm`);
+
+// kapak
+const kpHata = await istemci.callTool({ name: 'kapak_yap', arguments: { zaman: 2, metin: 'x' } });
+assert.ok(kpHata.isError && /görüntü alınamadı/.test(kpHata.content[0].text), kpHata.content[0].text);
+s().v[0].ekle({ ad: 'sahne.mp4', bas: 500, son: 504, kaynakBas: 0, dosya: sahneVid });
+const kp = await cagir('kapak_yap', { zaman: 501, metin: 'Deneme | kapak', metin2: 'TEST' });
+assert.ok(fs.existsSync(kp.yol) && fs.statSync(kp.yol).size > 10000);
+fs.rmSync(kp.yol, { force: true });
+s().v[0].ogeler = s().v[0].ogeler.filter((k) => k.start.seconds !== 500);
+adim('kapak PNG üretildi');
+
+// hız
+{
+  const once = s().v[0].ogeler.length;
+  const hz = await cagir('hiz', { bas: 5, son: 7, hiz: 50 });
+  assert.ok(hz.hiz === 50 && hz.yeniSure === 4 && s().v[0].ogeler.length > once, JSON.stringify(hz));
+}
+adim('yavaş çekim %50: 2 sn → 4 sn');
+
+// arka plan
+const ap = await cagir('arkaplan_ekle', { sablon: 'arkaplan-dalga', zaman: 3, sure: 2, palet: 'okyanus' });
+assert.ok(/^V\d/.test(ap.iz), JSON.stringify(ap));
+adim(`arka plan ${ap.iz} izinde`);
+
+// format (en sonda: yeni sekans açar)
+const fm = await cagir('format_degistir', { format: '9:16' });
+assert.ok(fm.genislik === 1080 && fm.yukseklik === 1920 && s().W === 1080, JSON.stringify(fm));
+adim(`dikey kopya: ${fm.sekans}`);
+
 // yedeğe dönüş: düzenlenmemiş hali açılmalı
 const duzenli = s().name;
 await cagir('yedege_don');
@@ -262,5 +304,6 @@ adim(`panel etkinlik kartına ${kayitlar.length} satır gitti`);
 
 ws.close();
 await istemci.close();
+
 console.log(`\nHepsi geçti (${gecen} kontrol).`);
 process.exit(0);

@@ -9,6 +9,8 @@ import { grafikListesi, grafikUret, katmanGecisListesi } from './grafik.js';
 import { KATMAN_GECISLERI } from './sablonlar.js';
 import { sfxListesi, sfxUret, gecisSesi, yukseklik, vuruslar, sahneler } from './sesler.js';
 import { filtreListesi, lumetriAyar, lutYaz, LUMETRI_AD } from './renk.js';
+import { PALETLER, ARKAPLANLAR, KILAVUZ_PLATFORM } from './sablonlar.js';
+import { seslendir, seslendirmeSesleri, SES_KARAKTERI, sesKarakteri, ciktiKlasoru, kaynaktanKare, kapakYap, zamanDamgalari, konusanaGore, wavSure } from './araclar2.js';
 
 const GECIS_ADLARI = ['zoom', 'zoom-disi', 'whip', 'whip-dikey', 'kayma', 'kayma-dikey', 'spin', 'spin-zoom', 'yuvarlan', 'sarsinti', 'vurus', 'ziplama', 'elastik', 'glitch', 'karart', 'bulanik', 'kayma-capraz', 'whip-zoom', 'dusme', 'yukselme', 'sallanma', 'firlat', 'nabiz', 'titreme', 'flas-zoom', 'dondur-kucult', 'zoom-bulanik', 'egim', 'geri-tep'];
 export { GECIS_ADLARI };
@@ -359,6 +361,136 @@ export function araclariKur({ kopru }) {
 
   arac('oynatma_kafasi', 'Oynatma kafasını taşı', 'Premiere’de oynatma kafasını verilen saniyeye götürür (kullanıcıya bir yeri göstermek için).',
     { zaman: sn }, (a) => kopru.gonder('oynatmaKafasi', a));
+
+
+  // ---------- seslendirme ve ses karakteri ----------
+  arac('seslendirme_sesleri', 'Seslendirme sesleri', 'Bilgisayarda kurulu seslendirme seslerini listeler (Türkçe: Tolga).', {}, async () => seslendirmeSesleri());
+
+  arac('seslendir', 'Seslendirme',
+    'Metni bilgisayarın sesiyle okur (internet gerekmez) ve A2 ve üstündeki ilk boş ses izine koyar. hiz: 0.5-2.',
+    { metin: z.string().min(1).max(4000), zaman: sn, ses: z.string().optional(), hiz: z.number().min(0.5).max(2).default(1) },
+    async (a) => {
+      const dosya = await seslendir(a.metin, { ses: a.ses, hiz: a.hiz });
+      return kopru.gonder('sesEkle', { dosya, zaman: a.zaman, sure: wavSure(dosya), iz: 1 }, 60000);
+    }, { degistirir: true });
+
+  arac('ses_karakteri', 'Ses karakteri',
+    `Bir aralıktaki konuşmaya karakter verir: ${Object.entries(SES_KARAKTERI).map(([k, v]) => `${k} (${v.aciklama})`).join(', ')}. ` +
+    'İşlenmiş ses boş bir ses izine konur, asıl ses o aralıkta kısılır (geri almak için ses klibini sil, anahtar kareleri kaldır).',
+    { bas: sn, son: sn, efekt: z.enum(Object.keys(SES_KARAKTERI)), iz: z.number().int().min(0).default(0) },
+    async (a) => {
+      if (a.son <= a.bas) throw new Error('Aralık geçersiz.');
+      const d = await kopru.gonder('durum');
+      const k = izKlipleri(d, `A${a.iz + 1}`).find((c) => a.bas >= c.bas - 0.05 && a.bas < c.son);
+      if (!k) throw new Error(`A${a.iz + 1} izinde ${a.bas}. saniyede ses klibi yok.`);
+      const son = Math.min(a.son, k.son);
+      const dosya = await sesKarakteri(k.dosya, k.kaynakBas + (a.bas - k.bas), k.kaynakBas + (son - k.bas), a.efekt);
+      const yeni = await kopru.gonder('sesEkle', { dosya, zaman: a.bas, sure: wavSure(dosya), iz: a.iz + 1 }, 60000);
+      await kopru.gonder('sesDuzeyi', { iz: a.iz, noktalar: [[Math.max(0, a.bas - 0.03), 0], [a.bas, -96], [son, -96], [son + 0.03, 0]] });
+      return { efekt: a.efekt, bas: a.bas, son, ...yeni };
+    }, { degistirir: true });
+
+  // ---------- hız, çoklu ekran, format ----------
+  arac('hiz', 'Hız',
+    'Aralıktaki V ve A izindeki klipleri hızlandırır ya da yavaşlatır (hiz: yüzde, 100 normal; 50 yarı hız, 200 iki kat). ters: true ise geri oynatır. Sonraki klipler kayar.',
+    { bas: sn, son: sn, hiz: z.number().min(10).max(1000).default(100), ters: z.boolean().default(false), iz: z.number().int().min(0).default(0) },
+    async (a) => kopru.gonder('hiz', a), { degistirir: true });
+
+  arac('coklu_ekran', 'Çoklu ekran',
+    'V1 ve V2’deki iki çekimi aynı anda gösterir. duzen: yan-yana, ust-alt, kose (V2 küçük pencere). İki çekim aralıkta üst üste olmalı.',
+    { bas: sn, son: sn, duzen: z.enum(['yan-yana', 'ust-alt', 'kose']).default('yan-yana') },
+    async (a) => kopru.gonder('coklu', a), { degistirir: true });
+
+  const FORMATLAR = { '9:16': [9, 16], '1:1': [1, 1], '4:5': [4, 5], '16:9': [16, 9] };
+  arac('format_degistir', 'Format değiştir',
+    'Sekansın kopyasını dikey (9:16), kare (1:1), 4:5 ya da yatay (16:9) olarak açar; görüntü ortalanıp kadrajı doldurur. Asıl sekans değişmez.',
+    { format: z.enum(Object.keys(FORMATLAR)) },
+    async (a) => {
+      const d = await kopru.gonder('durum');
+      if (!d.sekans) throw new Error('Açık sekans yok.');
+      const [x, y] = FORMATLAR[a.format], kisa = Math.min(d.genislik, d.yukseklik);
+      const genislik = x <= y ? kisa : Math.round(kisa * x / y / 2) * 2, yukseklik = x <= y ? Math.round(kisa * y / x / 2) * 2 : kisa;
+      return kopru.gonder('reframe', { genislik, yukseklik, etiket: a.format });
+    });
+
+  // ---------- kare, kapak, bölümler ----------
+  async function kaynakKaresi(zaman) {
+    const d = await kopru.gonder('durum');
+    const v = d.izler.filter((i) => /^V/.test(i.iz)).flatMap((i) => i.klipler).filter((c) => c.dosya && !/\.(mov|png)$/i.test(c.dosya));
+    const k = v.find((c) => zaman >= c.bas && zaman < c.son) || v[0];
+    if (!k) throw new Error('Sekansta görüntü yok.');
+    return { d, k, t: Math.max(0, k.kaynakBas + (Math.min(Math.max(zaman, k.bas), k.son) - k.bas)) };
+  }
+  const damga = () => new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+
+  arac('kare_disa_aktar', 'Kareyi dışa aktar',
+    'Verilen andaki kareyi PNG olarak masaüstündeki Cutloom klasörüne kaydeder (zaman verilmezse oynatma kafası).',
+    { zaman: sn.optional() },
+    async (a) => {
+      const d = await kopru.gonder('durum');
+      const zaman = a.zaman ?? d.oynatmaKafasi, yol = path.join(ciktiKlasoru(), `kare-${damga()}.png`);
+      try { await kopru.gonder('kareDisa', { zaman, yol }, 30000); } catch { /* QE yoksa kaynaktan al */ }
+      await new Promise((r) => setTimeout(r, 600));
+      if (!fs.existsSync(yol)) { const { k, t } = await kaynakKaresi(zaman); await kaynaktanKare(k.dosya, t, yol); }
+      return { yol, zaman };
+    });
+
+  arac('kapak_yap', 'Kapak yap',
+    'Videodan bir kareyle YouTube kapağı (1280x720 PNG) yapar: büyük başlık, isteğe bağlı alt etiket. Satır bölmek için metinde "|". Masaüstü/Cutloom klasörüne kaydeder.',
+    { zaman: sn.optional(), metin: z.string().min(1), metin2: z.string().optional(), renk: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional() },
+    async (a) => {
+      const d0 = await kopru.gonder('durum');
+      const { k, t } = await kaynakKaresi(a.zaman ?? d0.oynatmaKafasi);
+      const kare = path.join(ciktiKlasoru(), `.kare-${damga()}.png`), yol = path.join(ciktiKlasoru(), `kapak-${damga()}.png`);
+      await kaynaktanKare(k.dosya, t, kare);
+      await kapakYap(kare, { metin: a.metin, metin2: a.metin2, renk: a.renk || '#f5a524' }, yol);
+      fs.rmSync(kare, { force: true });
+      return { yol };
+    });
+
+  arac('zaman_damgalari', 'Zaman damgaları',
+    'Sekanstaki adlı işaretlerden YouTube açıklaması için bölüm listesi çıkarır ("0:00 Giriş" biçiminde). Önce isaret_ekle ile bölüm başlarına adlı işaret koy.',
+    {}, async () => {
+      const d = await kopru.gonder('durum');
+      const metin = zamanDamgalari(d.isaretler || []);
+      return { metin, bolum: metin.split('\n').length };
+    });
+
+  // ---------- podcast ----------
+  arac('podcast_kamera', 'Podcast kamerası',
+    'Çok kameralı podcast: her kişinin kamerası ayrı video izinde (V1, V2, V3…) ve mikrofonu aynı numaralı ses izinde (A1, A2…) olmalı. Kim konuşuyorsa onun kamerası açık kalır, diğerleri o aralıkta kapatılır (klipler silinmez). enAz: bir çekimin en kısa süresi.',
+    { kameralar: z.number().int().min(2).max(6).default(2), enAz: z.number().min(0.5).max(10).default(2) },
+    async (a) => {
+      const d = await kopru.gonder('durum');
+      const izler = [];
+      for (let i = 0; i < a.kameralar; i++) izler.push({ video: i, klipler: izKlipleri(d, `A${i + 1}`) });
+      kopru.bildir('Konuşanlar ayrılıyor…', 'adim');
+      const parcalar = await konusanaGore(izler, { enAz: a.enAz, sure: d.sure });
+      const r = await kopru.gonder('kameraSec', { izler: izler.map((x) => x.video), parcalar }, 120000);
+      return { ...r, ozet: parcalar.slice(0, 12).map((p) => `${p.bas.toFixed(1)}-${p.son.toFixed(1)} V${p.video + 1}`) };
+    }, { degistirir: true });
+
+  // ---------- arka plan ve kılavuz ----------
+  arac('arkaplan_ekle', 'Arka plan ekle',
+    `Hareketli arka plan videosu üretip koyar: ${Object.entries(ARKAPLANLAR).map(([k, v]) => `${k} (${v.aciklama})`).join(', ')}. palet: ${Object.keys(PALETLER).join(', ')}. iz: 0 ise V1'den başlayarak ilk boş ize konur.`,
+    { sablon: z.enum(Object.keys(ARKAPLANLAR)), zaman: sn, sure: z.number().min(1).max(120).default(6), palet: z.enum(Object.keys(PALETLER)).default('gece'), iz: z.number().int().min(0).default(0) },
+    async (a) => {
+      const d = await kopru.gonder('durum');
+      if (!d.sekans) throw new Error('Açık sekans yok.');
+      kopru.bildir(`Arka plan çiziliyor: ${a.sablon}`, 'adim');
+      const g = await grafikUret(a.sablon, { palet: a.palet, sure: a.sure }, { W: d.genislik, H: d.yukseklik, fps: d.kareHizi });
+      return { sablon: a.sablon, ...(await kopru.gonder('grafikEkle', { dosya: g.dosya, zaman: a.zaman, sure: g.sure, iz: a.iz }, 120000)) };
+    }, { degistirir: true });
+
+  arac('guvenli_alan', 'Güvenli alan',
+    `Platform arayüzünün (yazılar, düğmeler) kapladığı yerleri gösteren kılavuzu en üst ize koyar: ${Object.keys(KILAVUZ_PLATFORM).join(', ')}. Dışa aktarmadan önce silinmeli.`,
+    { platform: z.enum(Object.keys(KILAVUZ_PLATFORM)).default('tiktok'), zaman: sn.default(0), sure: z.number().min(1).max(600).optional() },
+    async (a) => {
+      const d = await kopru.gonder('durum');
+      const sure = a.sure ?? Math.max(1, Math.min(600, d.sure - a.zaman));
+      const g = await grafikUret('kilavuz', { platform: a.platform, sure: Math.min(sure, 60) }, { W: d.genislik, H: d.yukseklik, fps: 1 });
+      return kopru.gonder('grafikEkle', { dosya: g.dosya, zaman: a.zaman, sure: g.sure, iz: Math.max(1, d.izler.filter((i) => /^V/.test(i.iz)).length) }, 60000);
+    });
 
   arac('stil_listesi', 'Stiller', 'Hazır kurgu stillerini listeler.', {}, async () =>
     fs.readdirSync(STIL).filter((f) => f.endsWith('.json')).map((f) => {

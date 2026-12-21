@@ -448,6 +448,94 @@ export const KATMAN_GECISLERI = {
   },
 };
 
+// ---------- arka planlar ve kapak ----------
+export const PALETLER = {
+  gece: ['#0b1020', '#6366f1', '#22d3ee'], gunbatimi: ['#1c0915', '#f97316', '#ec4899'], okyanus: ['#03141f', '#0ea5e9', '#14b8a6'],
+  orman: ['#07130b', '#22c55e', '#a3e635'], neon: ['#0a0014', '#d946ef', '#22d3ee'], pastel: ['#f6eef6', '#f9a8d4', '#a5b4fc'],
+  mono: ['#0a0a0a', '#4b4b4b', '#e5e5e5'], altin: ['#120c02', '#f5a524', '#fde68a'],
+};
+const palet = (p) => PALETLER[p.palet] || PALETLER.gece;
+const ARKA = { grup: 'arkaplan', alanlar: { palet: 'Palet' }, sure: 6 };
+
+export const ARKAPLANLAR = {
+  'arkaplan-gradyan': { ...ARKA, aciklama: 'Yavaşça dolaşan renk bulutları', ciz({ W, H, t, p }) {
+    const [z, a, b] = palet(p), k = Math.max(W, H);
+    const bulut = (renk, i) => { const x = W * (0.5 + 0.35 * Math.sin(t * 0.5 + i * 2.1)), y = H * (0.5 + 0.35 * Math.cos(t * 0.4 + i * 1.7));
+      return `<radialGradient id="g${i}"><stop offset="0" stop-color="${renk}" stop-opacity="0.85"/><stop offset="1" stop-color="${renk}" stop-opacity="0"/></radialGradient><circle cx="${x}" cy="${y}" r="${k * 0.55}" fill="url(#g${i})"/>`; };
+    return `<rect width="${W}" height="${H}" fill="${z}"/>${bulut(a, 0)}${bulut(b, 1)}${bulut(a, 2)}`;
+  } },
+  'arkaplan-izgara': { ...ARKA, aciklama: 'Ufka akan ışıklı ızgara', ciz({ W, H, t, p }) {
+    const [z, a, b] = palet(p), uf = H * 0.48;
+    let c = `<linearGradient id="gk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${z}"/><stop offset="1" stop-color="${b}" stop-opacity="0.5"/></linearGradient><rect width="${W}" height="${H}" fill="${z}"/><rect width="${W}" height="${uf}" fill="url(#gk)"/>`;
+    c += `<circle cx="${W / 2}" cy="${uf}" r="${Math.min(W, H) * 0.18}" fill="${b}" opacity="0.8"/>`;
+    for (let i = -14; i <= 14; i++) c += `<line x1="${W / 2 + i * W * 0.02}" y1="${uf}" x2="${W / 2 + i * W * 0.22}" y2="${H}" stroke="${a}" stroke-width="${W / 600}" opacity="0.7"/>`;
+    for (let i = 0; i < 14; i++) { const u = ((i + t * 0.8) % 14) / 14, y = uf + (H - uf) * u * u; c += `<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="${a}" stroke-width="${W / 700 * (0.5 + u)}" opacity="${0.2 + 0.7 * u}"/>`; }
+    return c + `<rect y="${uf - 1}" width="${W}" height="${H / 300}" fill="${b}"/>`;
+  } },
+  'arkaplan-parcacik': { ...ARKA, aciklama: 'Yükselen ışık parçacıkları', ciz({ W, H, t, p }) {
+    const [z, a, b] = palet(p);
+    let c = `<rect width="${W}" height="${H}" fill="${z}"/>`;
+    for (let i = 0; i < 70; i++) { const r = Math.min(W, H) * (0.002 + 0.008 * rnd(i)), hiz = 0.04 + 0.08 * rnd(i + 9), y = (1.1 - ((rnd(i + 3) + t * hiz) % 1.2)) * H, x = W * (rnd(i + 5) + 0.02 * Math.sin(t + i));
+      c += `<circle cx="${x}" cy="${y}" r="${r}" fill="${i % 3 ? a : b}" opacity="${0.3 + 0.6 * rnd(i + 1)}"/>`; }
+    return c;
+  } },
+  'arkaplan-dalga': { ...ARKA, aciklama: 'Katman katman akan dalgalar', ciz({ W, H, t, p }) {
+    const [z, a, b] = palet(p);
+    let c = `<rect width="${W}" height="${H}" fill="${z}"/>`;
+    for (let j = 0; j < 4; j++) {
+      let d = `M0 ${H}`;
+      for (let x = 0; x <= 40; x++) { const u = x / 40; d += ` L${u * W} ${H * (0.5 + j * 0.1) + Math.sin(u * 6 + t * (0.8 + j * 0.3) + j) * H * 0.05}`; }
+      c += `<path d="${d} L${W} ${H} Z" fill="${j % 2 ? a : b}" opacity="${0.25 + j * 0.12}"/>`;
+    }
+    return c;
+  } },
+  'arkaplan-bokeh': { ...ARKA, aciklama: 'Yumuşak bokeh ışıkları', ciz({ W, H, t, p }) {
+    const [z, a, b] = palet(p), k = Math.min(W, H);
+    let c = `<rect width="${W}" height="${H}" fill="${z}"/>`;
+    for (let i = 0; i < 26; i++) { const r = k * (0.03 + 0.09 * rnd(i)), x = W * rnd(i + 2) + Math.sin(t * 0.3 + i) * k * 0.04, y = H * rnd(i + 7) + Math.cos(t * 0.25 + i) * k * 0.04;
+      c += `<circle cx="${x}" cy="${y}" r="${r}" fill="${i % 2 ? a : b}" opacity="${0.12 + 0.25 * (0.5 + 0.5 * Math.sin(t + i * 1.3))}"/>`; }
+    return c;
+  } },
+  'arkaplan-serit': { ...ARKA, aciklama: 'Çapraz kayan şeritler', ciz({ W, H, t, p }) {
+    const [z, a, b] = palet(p), g = Math.max(W, H) * 0.08, kay = (t * g * 0.8) % (g * 2);
+    let c = `<rect width="${W}" height="${H}" fill="${z}"/><g transform="rotate(-30 ${W / 2} ${H / 2})">`;
+    for (let i = -20; i < 20; i++) c += `<rect x="${W / 2 + i * g * 2 + kay}" y="${-H}" width="${g}" height="${H * 3}" fill="${i % 2 ? a : b}" opacity="0.22"/>`;
+    return c + '</g>';
+  } },
+};
+
+// kapak resmi (video değil): büyük başlık, alt satır, vurgu şeridi
+export const KAPAK = {
+  gizli: true, aciklama: 'YouTube kapağı', alanlar: {}, sure: 1,
+  ciz({ W, H, p }) {
+    const k = Math.min(W, H), boy = k * 0.15, x = W * 0.06, satirlar = String(p.metin || '').toLocaleUpperCase('tr').split(/\s*\|\s*|\n/);
+    const y0 = H * 0.92 - (satirlar.length - 1) * boy * 1.05 - (p.metin2 ? boy * 0.7 : 0);
+    let c = `<linearGradient id="kk" x1="0" y1="0" x2="0" y2="1"><stop offset="0.35" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.75"/></linearGradient><rect width="${W}" height="${H}" fill="url(#kk)"/>`;
+    satirlar.forEach((l, i) => { c += `<text x="${x}" y="${y0 + i * boy * 1.05}" ${YAZI} font-weight="900" font-size="${boy}" fill="${i === satirlar.length - 1 && satirlar.length > 1 ? p.renk : '#fff'}" stroke="#000" stroke-width="${boy * 0.08}" paint-order="stroke">${kac(l)}</text>`; });
+    if (p.metin2) c += `<rect x="${x}" y="${y0 + (satirlar.length - 1) * boy * 1.05 + boy * 0.3}" width="${olc(p.metin2, boy * 0.4) + boy * 0.5}" height="${boy * 0.6}" fill="${p.renk}"/><text x="${x + boy * 0.25}" y="${y0 + (satirlar.length - 1) * boy * 1.05 + boy * 0.75}" ${YAZI} font-weight="800" font-size="${boy * 0.4}" fill="#111">${kac(p.metin2)}</text>`;
+    return c;
+  },
+};
+Object.assign(SABLONLAR, ARKAPLANLAR, { kapak: KAPAK });
+
+// güvenli alan kılavuzu: platform arayüzünün kapladığı yerler (dışa aktarmadan önce silinir)
+export const KILAVUZ_PLATFORM = {
+  tiktok: { ust: 0.1, alt: 0.2, sag: 0.16, sol: 0.04 }, reels: { ust: 0.11, alt: 0.24, sag: 0.15, sol: 0.04 },
+  shorts: { ust: 0.09, alt: 0.25, sag: 0.17, sol: 0.04 }, youtube: { ust: 0.05, alt: 0.12, sag: 0.05, sol: 0.05 },
+};
+SABLONLAR.kilavuz = {
+  gizli: true, aciklama: 'Güvenli alan kılavuzu', alanlar: {}, sure: 10,
+  ciz({ W, H, p }) {
+    const k = KILAVUZ_PLATFORM[p.platform] || KILAVUZ_PLATFORM.tiktok, cz = Math.max(2, W / 400);
+    const x0 = W * k.sol, y0 = H * k.ust, x1 = W * (1 - k.sag), y1 = H * (1 - k.alt);
+    const golge = 'fill="#ff2d55" fill-opacity="0.22"';
+    return `<rect width="${W}" height="${y0}" ${golge}/><rect y="${y1}" width="${W}" height="${H - y1}" ${golge}/>` +
+      `<rect y="${y0}" width="${x0}" height="${y1 - y0}" ${golge}/><rect x="${x1}" y="${y0}" width="${W - x1}" height="${y1 - y0}" ${golge}/>` +
+      `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="none" stroke="#ff2d55" stroke-width="${cz}" stroke-dasharray="${cz * 6} ${cz * 4}"/>` +
+      `<text x="${W / 2}" y="${y0 + H * 0.035}" text-anchor="middle" ${YAZI} font-weight="700" font-size="${H * 0.022}" fill="#ff2d55">GÜVENLİ ALAN · ${String(p.platform || 'tiktok').toUpperCase()} · dışa aktarmadan önce sil</text>`;
+  },
+};
+
 export const VARSAYILAN_RENK = '#f5a524';
 
 // t anındaki kare: tam SVG belgesi

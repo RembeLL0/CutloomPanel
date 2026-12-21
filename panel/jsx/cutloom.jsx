@@ -401,7 +401,7 @@ function egriUygula(s, klip, egriler, t0, t1, ayna, guc, izNo, bulanik) {
     for (var j = 0; j < pts.length; j++) {
       var u = pts[j][0], v = pts[j][1], x = t0 + (t1 - t0) * u, deger;
       if (ad === 'olcek') deger = taban * (100 + (v - 100) * guc) / 100;
-      else if (ad === 'konum') deger = [taban[0] + v[0] * W * ayna * guc, taban[1] + v[1] * H * ayna * guc];
+      else if (ad === 'konum') { var oranli = taban[0] <= 2 && taban[1] <= 2; deger = [taban[0] + v[0] * (oranli ? 1 : W) * ayna * guc, taban[1] + v[1] * (oranli ? 1 : H) * ayna * guc]; }
       else if (ad === 'aci') deger = v * ayna * guc;
       else deger = v;
       if (!p.isTimeVarying()) p.setTimeVarying(true);
@@ -644,6 +644,104 @@ K.sarsinti = function (a) {
     n += egriUygula(s, L[i], kes, b, e, 1, a.guc || 1, izNo, 'yok').anahtar;
   }
   return { zaman: x, sure: d, anahtarKare: n };
+};
+
+// Konum değeri: yeni Premiere 0-1 oran, eskisi piksel kullanır
+function konumYaz(klip, fx, fy, W, H) {
+  var p = hareket(klip, 0), v = p.getValue(), oranli = v && v[0] <= 2 && v[1] <= 2;
+  if (p.isTimeVarying()) p.setTimeVarying(false);
+  p.setValue(oranli ? [fx, fy] : [fx * W, fy * H], true);
+}
+function olcekYaz(klip, o) { var p = hareket(klip, 1); if (p.isTimeVarying()) p.setTimeVarying(false); p.setValue(o, true); }
+
+// hız: aralıktaki klipler (V ve altındaki ses) hızlandırılır/yavaşlatılır, ters çevrilebilir
+K.hiz = function (a) {
+  var s = sekans(), bas = oturt(s, a.bas), son = oturt(s, a.son), oran = (a.hiz || 100) / 100, izNo = a.iz || 0, n = 0;
+  if (son <= bas) throw new Error('Hız aralığı geçersiz.');
+  app.enableQE();
+  bolHepsi(s, bas); bolHepsi(s, son);
+  var q = qeSekans(), izler2 = [q.getVideoTrackAt(izNo), q.getAudioTrackAt(izNo)];
+  for (var k = 0; k < izler2.length; k++) {
+    var iz = izler2[k]; if (!iz) continue;
+    for (var i = iz.numItems - 1; i >= 0; i--) {
+      var it = iz.getItemAt(i);
+      if (!it || it.type === 'Empty') continue;
+      var b = sn(it.start), e = sn(it.end);
+      if (b >= bas - kare(s) / 2 && e <= son + kare(s) / 2) { it.setSpeed(oran, '', !!a.ters, true, true); n++; }
+    }
+  }
+  if (!n) throw new Error('Bu aralıkta klip yok.');
+  return { hiz: Math.round(oran * 100), ters: !!a.ters, klip: n, yeniSure: Math.round((son - bas) / oran * 100) / 100 };
+};
+
+// çoklu ekran: V1 ve V2'deki çekimleri aynı anda gösterir
+K.coklu = function (a) {
+  var s = sekans(), st = s.getSettings(), W = st.videoFrameWidth, H = st.videoFrameHeight, bas = oturt(s, a.bas), son = oturt(s, a.son), duzen = a.duzen || 'yan-yana';
+  var D = {
+    'yan-yana': [[0.25, 0.5, 50], [0.75, 0.5, 50]],
+    'ust-alt': [[0.5, 0.25, 50], [0.5, 0.75, 50]],
+    'kose': [[0.5, 0.5, 100], [0.79, 0.77, 32]]
+  }[duzen];
+  if (!D) throw new Error('Düzen yok: ' + duzen);
+  var n = 0;
+  for (var izNo = 0; izNo < 2; izNo++) {
+    bolIz(s, bas, izNo); bolIz(s, son, izNo);
+    var L = araliktakiler(s, bas, son, izNo);
+    if (!L.length) throw new Error('V' + (izNo + 1) + ' izinde ' + bas + '–' + son + ' aralığında klip yok. Çoklu ekran için iki çekimi V1 ve V2’ye üst üste koy.');
+    for (var i = 0; i < L.length; i++) { konumYaz(L[i], D[izNo][0], D[izNo][1], W, H); olcekYaz(L[i], D[izNo][2]); n++; }
+  }
+  return { duzen: duzen, klip: n };
+};
+
+// format değiştir: sekansın kopyasını yeni boyutta açar, görüntüyü kadraja sığdırır (doldurur)
+K.reframe = function (a) {
+  var s = sekans(), st = s.getSettings(), W0 = st.videoFrameWidth, H0 = st.videoFrameHeight, ad = s.name, once = app.project.sequences.numSequences;
+  s.clone();
+  var yeni = null;
+  for (var i = app.project.sequences.numSequences - 1; i >= once - 1 && i >= 0; i--) {
+    var q = app.project.sequences[i];
+    if (q.sequenceID !== s.sequenceID && q.name.indexOf(ad) === 0) { yeni = q; break; }
+  }
+  if (!yeni) throw new Error('Sekans kopyalanamadı.');
+  yeni.name = ad + ' · ' + a.etiket;
+  var ys = yeni.getSettings();
+  ys.videoFrameWidth = a.genislik; ys.videoFrameHeight = a.yukseklik;
+  yeni.setSettings(ys);
+  var olcek = Math.max(a.genislik / W0, a.yukseklik / H0) * 100, n = 0;
+  for (var v = 0; v < yeni.videoTracks.numTracks; v++) {
+    var ks = klipler(yeni.videoTracks[v]);
+    for (var j = 0; j < ks.length; j++) {
+      try { konumYaz(ks[j], 0.5, 0.5, a.genislik, a.yukseklik); if (v === 0) olcekYaz(ks[j], Math.round(olcek * 10) / 10); n++; } catch (e) {}
+    }
+  }
+  app.project.openSequence(yeni.sequenceID);
+  return { sekans: yeni.name, genislik: a.genislik, yukseklik: a.yukseklik, olcek: Math.round(olcek), klip: n };
+};
+
+// oynatma kafasındaki kareyi PNG olarak dışa aktarır (efektler dahil)
+K.kareDisa = function (a) {
+  var s = sekans();
+  s.setPlayerPosition(String(Math.round(oturt(s, a.zaman) * 254016000000)));
+  app.enableQE();
+  var q = qeSekans();
+  q.exportFramePNG(q.CTI.timecode, a.yol);
+  return { yol: a.yol };
+};
+
+// podcast: her çekim aralığında yalnızca konuşanın kamerası açık kalır
+K.kameraSec = function (a) {
+  var s = sekans(), izNolar = a.izler, i, j;
+  for (i = 0; i < a.parcalar.length; i++) for (j = 0; j < izNolar.length; j++) { bolIz(s, a.parcalar[i].bas, izNolar[j]); }
+  var n = 0, y = kare(s) / 2;
+  for (j = 0; j < izNolar.length; j++) {
+    var ks = klipler(s.videoTracks[izNolar[j]]);
+    for (var k = 0; k < ks.length; k++) {
+      var orta = (sn(ks[k].start) + sn(ks[k].end)) / 2, acik = false;
+      for (i = 0; i < a.parcalar.length; i++) if (orta >= a.parcalar[i].bas - y && orta < a.parcalar[i].son + y) { acik = a.parcalar[i].video === izNolar[j]; break; }
+      ks[k].disabled = !acik; n++;
+    }
+  }
+  return { cekim: a.parcalar.length, klip: n };
 };
 
 function cutloomCalistir(json) {

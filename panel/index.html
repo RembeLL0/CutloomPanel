@@ -83,6 +83,34 @@
         <button class="dugme ana" data-is="zoom">Zoom ekle</button>
       </div>
       <div class="kutu">
+        <h2>Hız</h2>
+        <p class="not">Oynatma kafasından başlar; sonraki klipler kayar.</p>
+        <div class="satirlar">
+          <label>Hız</label><div class="alan"><input type="range" id="h-hiz" min="20" max="400" step="5" value="50"><output data-icin="h-hiz" data-birim="%"></output></div>
+          <label>Süre</label><div class="alan"><input type="range" id="h-sure" min="0.5" max="10" step="0.5" value="2"><output data-icin="h-sure" data-birim=" sn"></output></div>
+          <label>Yön</label><label style="color:var(--yazi)"><input type="checkbox" id="h-ters"> Geri oynat</label>
+        </div>
+        <div class="dugmeler"><button class="dugme" data-is="hiz50">Yavaş çekim</button><button class="dugme" data-is="hiz200">2× hızlı</button><button class="dugme ana" data-is="hiz">Uygula</button></div>
+      </div>
+      <div class="kutu">
+        <h2>Çoklu ekran</h2>
+        <p class="not">V1 ve V2’deki iki çekimi aynı anda gösterir (oynatma kafasından).</p>
+        <div class="satirlar">
+          <label>Düzen</label><select id="c-duzen"><option value="yan-yana">Yan yana</option><option value="ust-alt">Üst alta</option><option value="kose">Köşede küçük pencere</option></select>
+          <label>Süre</label><div class="alan"><input type="range" id="c-sure" min="1" max="30" step="1" value="5"><output data-icin="c-sure" data-birim=" sn"></output></div>
+        </div>
+        <button class="dugme ana" data-is="coklu">Çoklu ekran yap</button>
+      </div>
+      <div class="kutu">
+        <h2>Podcast kamerası</h2>
+        <p class="not">Her kişinin kamerası V1, V2… ve mikrofonu A1, A2… izinde olsun. Kim konuşuyorsa onun kamerası açık kalır.</p>
+        <div class="satirlar">
+          <label>Kamera</label><select id="p-kamera"><option>2</option><option>3</option><option>4</option></select>
+          <label>En kısa çekim</label><div class="alan"><input type="range" id="p-enaz" min="0.5" max="6" step="0.5" value="2"><output data-icin="p-enaz" data-birim=" sn"></output></div>
+        </div>
+        <button class="dugme ana" data-is="podcast">Kameraları ayarla</button>
+      </div>
+      <div class="kutu">
         <h2>Oynatma kafasında</h2>
         <div class="dugmeler" style="margin-top:6px"><button class="dugme" data-is="kes">Kes</button><button class="dugme" data-is="isaret">İşaret koy</button></div>
       </div>
@@ -146,6 +174,24 @@
         <div class="sfx" id="sfx-kartlar"></div>
       </div>
       <div class="kutu">
+        <h2>Seslendirme</h2>
+        <p class="not">Metni bilgisayarın sesiyle okur, oynatma kafasına boş ses izine koyar. İnternet gerekmez.</p>
+        <textarea id="sl-metin" rows="3" placeholder="Okunacak metin…"></textarea>
+        <div class="satirlar" style="margin-top:6px">
+          <label>Ses</label><select id="sl-ses"><option value="">Varsayılan</option></select>
+          <label>Hız</label><div class="alan"><input type="range" id="sl-hiz" min="0.6" max="1.6" step="0.05" value="1"><output data-icin="sl-hiz" data-birim="×"></output></div>
+        </div>
+        <div class="dugmeler"><button class="dugme" data-is="slDinle">Dinle</button><button class="dugme ana" data-is="seslendir">Seslendir ve ekle</button></div>
+      </div>
+      <div class="kutu">
+        <h2>Ses karakteri</h2>
+        <p class="not">A1’deki konuşmaya oynatma kafasından itibaren uygulanır.</p>
+        <div class="satirlar">
+          <label>Süre</label><div class="alan"><input type="range" id="sk-sure" min="0.5" max="20" step="0.5" value="4"><output data-icin="sk-sure" data-birim=" sn"></output></div>
+        </div>
+        <div class="dugmeler"><button class="dugme" data-is="skTelefon">Telefon</button><button class="dugme" data-is="skTelsiz">Telsiz</button><button class="dugme" data-is="skSualti">Su altı</button><button class="dugme" data-is="skMegafon">Megafon</button></div>
+      </div>
+      <div class="kutu">
         <h2>Konuşmada müziği kıs</h2>
         <div class="satirlar">
           <label>Müzik izi</label><select id="mk-iz"><option>A2</option><option>A3</option><option>A4</option></select>
@@ -191,6 +237,49 @@
       </div>
       <p class="not">Oynatma kafasındaki ana anahtar kareyle sarsıntı ekler (kesmeden).</p>
       <div class="kartlar" id="sarsinti-kartlar"></div>
+    </section>
+
+    <!-- ARKA PLAN -->
+    <section class="sayfa" id="sayfa-arka">
+      <h1>Arka planlar</h1>
+      <div class="ayarlar-ust">
+        <label class="tam">Palet<div class="renk-secim palet" id="ap-palet"></div></label>
+        <label>Süre<div class="alan"><input type="range" id="ap-sure" min="2" max="30" step="1" value="6"><output data-icin="ap-sure" data-birim=" sn"></output></div></label>
+      </div>
+      <p class="not">Oynatma kafasına, V1’den başlayarak ilk boş ize konur.</p>
+      <div class="kartlar" id="arka-kartlar"></div>
+      <div class="kutu" style="margin-top:8px">
+        <h2>Güvenli alan</h2>
+        <p class="not">Platform yazılarının ve düğmelerinin kapladığı yeri gösterir. Dışa aktarmadan önce sil.</p>
+        <div class="dugmeler"><button class="dugme" data-is="gaTiktok">TikTok</button><button class="dugme" data-is="gaReels">Reels</button><button class="dugme" data-is="gaShorts">Shorts</button><button class="dugme" data-is="gaYoutube">YouTube</button></div>
+      </div>
+    </section>
+
+    <!-- YAYIN -->
+    <section class="sayfa" id="sayfa-yayin">
+      <h1>Yayın</h1>
+      <div class="kutu">
+        <h2>Kapak</h2>
+        <p class="not">Oynatma kafasındaki kareyle 1280×720 kapak. Satır bölmek için | yaz.</p>
+        <div class="satirlar">
+          <label>Başlık</label><input type="text" id="k-metin" placeholder="Bunu kimse | bilmiyor">
+          <label>Etiket</label><input type="text" id="k-metin2" placeholder="isteğe bağlı (BÖLÜM 3)">
+          <label>Renk</label><input type="color" id="k-renk" value="#f5a524">
+        </div>
+        <div class="ekran" id="kapak-onizle" style="padding-top:56.25%;margin:8px 0"></div>
+        <div class="dugmeler"><button class="dugme" data-is="kare">Kareyi PNG kaydet</button><button class="dugme ana" data-is="kapak">Kapak yap</button></div>
+      </div>
+      <div class="kutu">
+        <h2>Format</h2>
+        <p class="not">Sekansın kopyasını yeni boyutta açar, görüntüyü ortalar. Asıl sekans değişmez.</p>
+        <div class="dugmeler"><button class="dugme" data-is="f916">Dikey 9:16</button><button class="dugme" data-is="f11">Kare 1:1</button><button class="dugme" data-is="f45">4:5</button><button class="dugme" data-is="f169">Yatay 16:9</button></div>
+      </div>
+      <div class="kutu">
+        <h2>Zaman damgaları</h2>
+        <p class="not">Adlı işaretlerden YouTube bölüm listesi.</p>
+        <textarea id="zd-metin" rows="5" readonly placeholder="0:00 Giriş"></textarea>
+        <div class="dugmeler" style="margin-top:6px"><button class="dugme ana" data-is="damga">Çıkar</button><button class="dugme" data-is="damgaKopyala">Kopyala</button></div>
+      </div>
     </section>
 
     <!-- AYARLAR -->

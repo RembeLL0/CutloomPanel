@@ -15,7 +15,7 @@ export function katmanGecisListesi() {
 }
 
 export function grafikListesi() {
-  return Object.entries(SABLONLAR).filter(([, s]) => !s.gizli).map(([ad, s]) => ({ ad, aciklama: s.aciklama, alanlar: s.alanlar, varsayilanSure: s.sure }));
+  return Object.entries(SABLONLAR).filter(([, s]) => !s.gizli && !s.grup).map(([ad, s]) => ({ ad, aciklama: s.aciklama, alanlar: s.alanlar, varsayilanSure: s.sure }));
 }
 
 // p: { metin, metin2, renk, x, y, boyut, sure }  →  { dosya, sure }
