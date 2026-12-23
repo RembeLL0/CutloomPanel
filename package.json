@@ -1,10 +1,11 @@
 {
   "name": "cutloom-panel",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Premiere Pro için konuşarak kurgu paneli",
   "main": "sunucu/index.js",
   "scripts": {
-    "test": "node test/uctan-uca.mjs"
+    "test": "node test/uctan-uca.mjs",
+    "paketle": "node kurulum/paketle.mjs"
   },
   "author": "",
   "license": "ISC",

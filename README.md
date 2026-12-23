@@ -36,8 +36,7 @@ Claude'a hiç yazmadan da kullanılır: paneldeki geçiş, yazı, renk ve ses ka
 | **Adobe Premiere Pro 2020 (14.0) ya da üstü** | |
 | **Claude hesabı** | Asistan ve Claude sohbeti için. Sadece panel düğmelerini kullanacaksan gerekmez. |
 | **Claude Desktop** ya da **Claude Code** | En az biri. Asistan sekmesi Claude Code'u kullanır; Claude Desktop ile birlikte gelen Claude Code da olur. |
-| **Node.js 18 ya da üstü** | Yoksa kurulum kendisi kurar (winget ile). |
-| **İnternet** | Kurulumda (paketler ~150 MB) ve konuşmayı yazıya dökmeyi ilk kullanışta (model ~250 MB, bir kez). Kurgu işlemleri bilgisayarında çalışır. |
+| **İnternet** | Sadece konuşmayı yazıya dökmeyi ilk kullanışta (model ~250 MB, bir kez). Kurulum internetsiz çalışır, Node.js de gerekmez; her şey kurulumun içinde gelir. |
 | **Disk** | Kurulumdan sonra ~600 MB. |
 
 ---
@@ -46,43 +45,28 @@ Claude'a hiç yazmadan da kullanılır: paneldeki geçiş, yazı, renk ve ses ka
 
 ### 1. İndir
 
-**[CutloomPanel-main.zip dosyasını indir](https://github.com/RembeLL0/CutloomPanel/archive/refs/heads/main.zip)**
+**[Cutloom-Kurulum.exe dosyasını indir](https://github.com/RembeLL0/CutloomPanel/releases/latest/download/Cutloom-Kurulum.exe)** (~110 MB)
 
-Ya da bu sayfada yeşil **Code** düğmesi → **Download ZIP**.
-
-### 2. Klasöre çıkar
-
-ZIP dosyasına sağ tıkla → **Tümünü ayıkla** → **Ayıkla**. Masaüstü ya da İndirilenler, fark etmez.
-ZIP'in içinden çalıştırma, önce mutlaka çıkar.
-
-### 3. Premiere Pro'yu ve Claude'u kapat
-
-Kurulum sırasında Premiere açık olmasın. Claude Desktop açıksa onu da kapat: saat yanındaki simgeye sağ tık → **Quit**.
-Sadece pencereyi kapatmak yetmez, arka planda çalışmaya devam eder.
-
-### 4. Kurulumu çalıştır
-
-Çıkardığın klasörde `kurulum` klasörüne gir, **`Kurulum.bat`** dosyasına çift tıkla.
+### 2. Çift tıkla
 
 - Windows "Bilgisayarınız korundu" (SmartScreen) derse: **Ek bilgi** → **Yine de çalıştır**. Dosya imzasız olduğu için bu uyarı çıkar.
-- Siyah bir pencere açılır ve sırayla şunları yapar:
-  1. **Node.js kontrolü.** Yoksa ya da eskiyse winget ile kurar. Onay penceresi çıkarsa **Evet** de.
-  2. **Cutloom servisini kurar.** Dosyaları `%APPDATA%\Cutloom\premiere` klasörüne kopyalar, gerekli paketleri indirir (ilk seferde 1-3 dakika).
-  3. **Premiere panelini kurar.** Paneli `%APPDATA%\Adobe\CEP\extensions\com.cutloom.panel` klasörüne kopyalar ve Adobe'nin imzasız panellere izin veren ayarını açar.
-  4. **Claude'a tanıtır.** Claude Desktop'un ayar dosyasına ve kuruluysa Claude Code'a "cutloom" bağlantısını ekler. Claude Desktop ayar dosyasının önce yedeğini alır (`claude_desktop_config.json.cutloom-yedek`).
-- Sonda yeşil **"Kurulum bitti"** yazısını görmelisin. Kırmızı bir hata çıkarsa [Sorun giderme](#sorun-giderme) bölümüne bak.
-- Bir tuşa basıp pencereyi kapat.
+- Soru sormaz, klasör seçtirmez. Bir ilerleme çubuğu çıkar, yarım dakika içinde biter.
+- Premiere açıksa önce kaydedip kapatmanı ister.
+- Arka planda şunları yapar:
+  1. **Cutloom servisini kurar.** `%APPDATA%\Cutloom\premiere` klasörüne, kendi Node.js'i ve paketleriyle birlikte.
+  2. **Premiere panelini kurar.** `%APPDATA%\Adobe\CEP\extensions\com.cutloom.panel` klasörüne kopyalar ve Adobe'nin imzasız panellere izin veren ayarını açar.
+  3. **Claude'a tanıtır.** Claude Desktop'un ayar dosyasına ve kuruluysa Claude Code'a "cutloom" bağlantısını ekler. Claude Desktop ayar dosyasının önce yedeğini alır (`claude_desktop_config.json.cutloom-yedek`).
 
-> Kurulumdan sonra indirdiğin ZIP'i ve çıkardığın klasörü silebilirsin. Gereken her şey kendi yerine kopyalandı.
+### 3. Tamam'a bas
 
-### 5. Programları yeniden aç
+"Cutloom kuruldu" yazısında **Tamam**'a basınca Premiere açılır ve **Cutloom paneli kendiliğinden gelir**.
+Claude Desktop açıksa bir kez kapatıp aç (saat yanındaki simgeye sağ tık → **Quit**; sadece pencereyi kapatmak yetmez).
 
-Claude Desktop'u ve Premiere Pro'yu aç.
+> Kurulumdan sonra indirdiğin exe'yi silebilirsin.
 
-### 6. Paneli aç
+### 4. Panel
 
-Premiere'de bir proje aç, üst menüden **Pencere (Window) → Uzantılar (Extensions) → Cutloom**.
-Panel açılır. İstediğin yere sürükleyip yerleştirebilirsin, Premiere bu yerleşimi hatırlar.
+Panel Premiere her açıldığında kendiliğinden gelir. Kapatırsan yeniden açmak için: **Pencere (Window) → Uzantılar (Extensions) → Cutloom**. İstediğin yere sürükleyip yerleştirebilirsin, Premiere bu yerleşimi hatırlar.
 
 Panelin üstündeki küçük ışıklar:
 
@@ -265,40 +249,24 @@ Video ve ses dosyaların gönderilmez. Yazıya dökme, seslendirme, ses analizi 
 
 ## Güncelleme
 
-Yeni ZIP'i indir, çıkar, `kurulum\Kurulum.bat`'ı yeniden çalıştır. Eski dosyaların üstüne yazar; ayarların ve
-ürettiğin grafikler kalır. Sonra Claude'u ve Premiere'i yeniden başlat.
+Yeni `Cutloom-Kurulum.exe`'yi indirip çift tıkla. Eskisinin üstüne kurar; ayarların ve ürettiğin grafikler kalır.
 
 ---
 
 ## Kaldırma
 
-1. Premiere'i ve Claude'u kapat.
-2. Şu klasörleri sil:
-   - `%APPDATA%\Adobe\CEP\extensions\com.cutloom.panel`
-   - `%APPDATA%\Cutloom`
-   - İstersen `%USERPROFILE%\.cutloom`. Ürettiğin grafikleri kullanan projeler varsa silme, yoksa o projelerde medya çevrimdışı olur.
-3. Claude Desktop: `%APPDATA%\Claude\claude_desktop_config.json` dosyasını Not Defteri ile aç ve `"cutloom": { ... }` kısmını sil.
-   Ya da kurulumun aldığı `claude_desktop_config.json.cutloom-yedek` dosyasını geri koy.
-4. Claude Code: PowerShell'de şunu çalıştır:
-   ```powershell
-   claude mcp remove --scope user cutloom
-   ```
+**Ayarlar → Uygulamalar → Yüklü uygulamalar → Cutloom (Premiere paneli) → Kaldır.**
+Panel, servis ve Claude'daki "cutloom" bağlantısı silinir.
+Ürettiğin grafikler `%USERPROFILE%\.cutloom` klasöründe kalır; onları kullanan proje yoksa elle silebilirsin.
 
 ---
 
 ## Sorun giderme
 
-**Kurulum "npm install başarısız" diyor.**
-İnternet bağlantını kontrol et ve `Kurulum.bat`'ı yeniden çalıştır. Antivirüs `npm`'i engelliyorsa geçici olarak izin ver.
-Okul ya da şirket ağındaysan farklı bir ağda dene.
-
-**Kurulum "Node.js kurulamadı" diyor.**
-https://nodejs.org adresinden **LTS** sürümünü indirip kur, bilgisayarı yeniden başlat, `Kurulum.bat`'ı yeniden çalıştır.
-
 **Premiere'de Pencere → Uzantılar menüsünde Cutloom yok.**
-- Premiere'i tamamen kapatıp yeniden aç. Kurulumdan önce açıksa paneli görmez.
+- Premiere'i tamamen kapatıp yeniden aç.
 - Premiere sürümün 2020 (14.0) ya da üstü olmalı. **Yardım → Premiere Pro Hakkında**'dan bakabilirsin.
-- `Kurulum.bat`'ı yeniden çalıştır. Pencerede "Adobe paneli yükleme izni verildi." satırını görmelisin.
+- `Cutloom-Kurulum.exe`'yi yeniden çalıştır.
 - Hâlâ yoksa `%APPDATA%\Adobe\CEP\extensions\com.cutloom.panel` klasörünün içinde `CSXS\manifest.xml` dosyası olmalı.
 
 **Panel açılıyor ama boş ya da beyaz.**
@@ -308,7 +276,7 @@ Paneli kapatıp yeniden aç (Pencere → Uzantılar → Cutloom). Olmazsa Premie
 Premiere'de bir sekans açık olmalı. Proje panelinde sekansa çift tıkla, zaman çizelgesinde görünsün.
 
 **"Servis" ışığı yanmıyor, altta "Servis bekleniyor" yazıyor.**
-- `Kurulum.bat`'ı yeniden çalıştır; servis dosyaları eksik olabilir.
+- `Cutloom-Kurulum.exe`'yi yeniden çalıştır; servis dosyaları eksik olabilir.
 - Antivirüs ya da güvenlik duvarı `node.exe`'yi engelliyor olabilir. Bağlantı sadece bilgisayarın içinde (127.0.0.1), izin vermek güvenli.
 - 47160 portunu başka bir program kullanıyorsa servis açılamaz. Bilgisayarı yeniden başlatmak çoğu zaman çözer.
 
@@ -321,8 +289,8 @@ Premiere açık olmalı ve Cutloom paneli açılmış olmalı (Pencere → Uzant
 
 **Claude Desktop'ta Cutloom araçları görünmüyor.**
 - Claude Desktop'u saat yanındaki simgeden **Quit** ile tamamen kapatıp yeniden aç.
-- Claude Desktop'u Cutloom'dan *sonra* kurduysan `Kurulum.bat`'ı yeniden çalıştır.
-- Claude Desktop'ta **Ayarlar → Geliştirici (Developer)** bölümünde "cutloom" görünmeli. Hata yazıyorsa `Kurulum.bat`'ı yeniden çalıştır.
+- Claude Desktop'u Cutloom'dan *sonra* kurduysan `Cutloom-Kurulum.exe`'yi yeniden çalıştır.
+- Claude Desktop'ta **Ayarlar → Geliştirici (Developer)** bölümünde "cutloom" görünmeli. Hata yazıyorsa `Cutloom-Kurulum.exe`'yi yeniden çalıştır.
 
 **Mikrofon çalışmıyor.**
 Windows **Ayarlar → Gizlilik ve güvenlik → Mikrofon** bölümünde "Masaüstü uygulamalarının mikrofona erişmesine izin ver" açık olmalı.
@@ -377,7 +345,7 @@ sunucu/   araçlar (araclar.js, araclar2.js), merkez (merkez.js), servis (servis
           ses analizi (ffmpeg), yazıya dökme (Whisper), grafik şablonları (sablonlar.js), renk filtreleri (renk.js)
 panel/    Premiere paneli (CEP) ve sekansı düzenleyen komutlar (jsx/cutloom.jsx)
 stiller/  kurgu tarifleri; yeni stil için yeni bir JSON dosyası eklemek yeterli
-kurulum/  Kurulum.bat ve kurulum.ps1
+kurulum/  tek dosya kurulum programı (cutloom.nsi), son adım (kur.mjs), derleme (paketle.mjs)
 demo/     Premiere olmadan çalışan canlı demo
 test/     Premiere'i taklit eden ortamda uçtan uca test
 docs/     README görselleri
@@ -389,6 +357,14 @@ Kaynaktan çalıştırmak için:
 npm install
 npm test
 ```
+
+Kurulum programını derlemek için (NSIS gerekir; electron-builder önbelleğindeki de olur):
+
+```powershell
+npm run paketle
+```
+
+Çıktı: `dist/Cutloom-Kurulum.exe`. GitHub'da yeni sürüm (Release) açıp bu dosyayı ekle.
 
 **Test:** Premiere olmadan çalışır. Komut dosyası, Premiere'i taklit eden bir ortamda gerçekten çalıştırılır ve
 sunucuya Claude gibi bağlanılır.

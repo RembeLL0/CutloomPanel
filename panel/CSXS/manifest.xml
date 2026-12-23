@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.cutloom.panel" ExtensionBundleVersion="0.2.0" ExtensionBundleName="Cutloom"
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.cutloom.panel" ExtensionBundleVersion="0.3.0" ExtensionBundleName="Cutloom"
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
-    <Extension Id="com.cutloom.panel.main" Version="0.2.0" />
+    <Extension Id="com.cutloom.panel.main" Version="0.3.0" />
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList>
@@ -29,6 +29,9 @@
         </Resources>
         <Lifecycle>
           <AutoVisible>true</AutoVisible>
+          <StartOn>
+            <Event>com.adobe.csxs.events.ApplicationActivate</Event>
+          </StartOn>
         </Lifecycle>
         <UI>
           <Type>Panel</Type>
